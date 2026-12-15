@@ -1,197 +1,243 @@
 'use client';
 
+import Image from 'next/image';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
-import { serviceLocations } from '@/content/profile';
-import { company, services, type ServiceId } from '@/content/site';
+import { Icon } from '@/components/Icons';
+import { serviceLanes, type ServiceLaneKey } from '@/components/Sections';
+import { projects } from '@/content/projects';
+import { company } from '@/content/site';
 
-const planOptions = [
+const planStatuses = [
   'Plans are ready',
-  'Need Design & Build plans',
-  'For renovation / site ocular',
+  'I need design and build services',
+  'I need a site visit',
+] as const;
+
+const suggestedLocations = [
+  'Dasmariñas, Cavite',
+  'Imus, Cavite',
+  'General Trias, Cavite',
+  'Tanza, Cavite',
+  'Carmona, Cavite',
+  'Bacoor, Cavite',
+  'Silang, Cavite',
+  'Nuvali, Laguna',
 ] as const;
 
 export function InquiryMessage() {
   const searchParams = useSearchParams();
-  const initialParam = searchParams.get('service');
-  const initialRef = searchParams.get('ref')?.trim() ?? '';
-  const initialScope = searchParams.get('scope')?.trim() ?? '';
+  const projectSlug = searchParams.get('project');
+  const serviceParam = searchParams.get('service');
+  const scopeParam = searchParams.get('scope')?.trim() ?? '';
+  const refParam = searchParams.get('ref')?.trim() ?? '';
 
-  const matchedService = services.find(({ id }) => id === initialParam)?.id ?? '';
+  const matchedProject = projectSlug ? projects.find((p) => p.slug === projectSlug) : undefined;
+  const initialRef = matchedProject?.title ?? refParam;
+  const initialType: ServiceLaneKey | '' = (() => {
+    if (matchedProject) return matchedProject.lane;
+    if (serviceLanes.some((l) => l.key === serviceParam)) return serviceParam as ServiceLaneKey;
+    return '';
+  })();
 
-  const [selectedService, setSelectedService] = useState<ServiceId | ''>(matchedService);
-  const [location, setLocation] = useState('');
-  const [planStatus, setPlanStatus] = useState<string>('');
-  const [targetStart, setTargetStart] = useState('');
-  const [notes, setNotes] = useState(initialScope);
-  const [customDraft, setCustomDraft] = useState<string | null>(null);
+  const [type, setType] = useState<string>(initialType);
+  const [city, setCity] = useState('');
+  const [status, setStatus] = useState('');
+  const [timeline, setTimeline] = useState('');
+  const [notes, setNotes] = useState(matchedProject ? '' : scopeParam);
+  const [refProject, setRefProject] = useState(initialRef);
+  const [customText, setCustomText] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
 
-  const field = useRef<HTMLTextAreaElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
-  const generatedMessage = useMemo(() => {
-    const service = services.find(({ id }) => id === selectedService);
-    const laneLabel = service
-      ? service.name.toUpperCase()
-      : 'BUILD, RENOVATE, DEVELOP, or LANDSCAPE';
-    const place = location.trim() || '[City or municipality]';
-    const baseDetails = notes.trim()
-      ? `Scope: ${notes.trim()}.`
-      : service?.inquiry ?? 'We’re planning [a short description of the work].';
-    const refSegment = initialRef ? ` Reference project: ${initialRef}.` : '';
-    const planSegment = planStatus ? ` Status: ${planStatus}.` : '';
-    const startSegment = targetStart.trim()
-      ? ` Target start: ${targetStart.trim()}.`
-      : ' Our target start is [month, if known].';
+  const draftText = useMemo(() => {
+    const lane = serviceLanes.find((l) => l.key === type);
+    return [
+      `Hello Prime Stallion! I’d like to discuss ${lane ? lane.name.toLowerCase() : 'a project'}${city.trim() ? ` in ${city.trim()}` : ''}.`,
+      refProject ? `Reference project: ${refProject}.` : '',
+      notes.trim() ? `Scope: ${notes.trim()}` : '',
+      status ? `${status}.` : '',
+      timeline.trim() ? `Target start: ${timeline.trim()}` : '',
+      'What are the next steps?',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }, [type, city, refProject, notes, status, timeline]);
 
-    return `${laneLabel} — ${place}. ${baseDetails}${refSegment}${planSegment}${startSegment}`;
-  }, [selectedService, location, notes, initialRef, planStatus, targetStart]);
+  const displayedText = customText ?? draftText;
 
-  const message = customDraft ?? generatedMessage;
-
-  function resetCustom(updater: () => void) {
-    setCustomDraft(null);
-    updater();
+  function updateField(fn: () => void) {
+    setCustomText(null);
+    setFeedback('');
+    fn();
   }
 
-  async function copyMessage() {
+  async function copyDraft() {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(message);
-      setFeedback('Message copied. Paste it directly into Messenger.');
+      await navigator.clipboard.writeText(displayedText);
+      copied = true;
     } catch {
-      field.current?.focus();
-      field.current?.select();
-      setFeedback('Message selected. Use your device’s copy command.');
+      textRef.current?.focus();
+      textRef.current?.select();
     }
+    setFeedback(
+      copied
+        ? 'Copied. Paste your message in Messenger.'
+        : 'Select and copy the draft above.',
+    );
   }
 
   return (
-    <div style={{ display: 'grid', gap: '20px' }}>
-      <div className="brief-group">
-        <span className="brief-label">1. Select Service Lane</span>
-        <div className="brief-chips" role="group" aria-label="Choose service lane">
-          {services.map((service) => {
-            const active = selectedService === service.id;
-            return (
-              <button
-                key={service.id}
-                type="button"
-                aria-pressed={active}
-                className={`brief-chip${active ? ' is-active' : ''}`}
-                onClick={() =>
-                  resetCustom(() => setSelectedService(active ? '' : service.id))
-                }
-              >
-                {service.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="split">
+      <div className="fields">
+        <h3>Project details</h3>
 
-      <div className="brief-group">
-        <label className="brief-label" htmlFor="brief-location">
-          2. Project Location
+        <label htmlFor="type">
+          Service
+          <span className="select">
+            <select
+              id="type"
+              value={type}
+              onChange={(e) => updateField(() => setType(e.target.value))}
+            >
+              <option value="">Choose a service</option>
+              {serviceLanes.map((lane) => (
+                <option key={lane.key} value={lane.key}>
+                  {lane.name}
+                </option>
+              ))}
+            </select>
+            <Icon name="down" />
+          </span>
         </label>
-        <div className="brief-chips" role="group" aria-label="Quick select location">
-          {serviceLocations.slice(0, 8).map((loc) => {
-            const active = location === loc;
-            return (
-              <button
-                key={loc}
-                type="button"
-                aria-pressed={active}
-                className={`brief-chip${active ? ' is-active' : ''}`}
-                onClick={() => resetCustom(() => setLocation(active ? '' : loc))}
-              >
-                {loc}
-              </button>
-            );
-          })}
-        </div>
-        <input
-          id="brief-location"
-          type="text"
-          className="brief-input"
-          placeholder="Or type your city, subdivision, or municipality..."
-          value={location}
-          onChange={(e) => resetCustom(() => setLocation(e.target.value))}
-        />
-      </div>
 
-      <div className="brief-group">
-        <span className="brief-label">3. Plans & Readiness (Optional)</span>
-        <div className="brief-chips" role="group" aria-label="Plans readiness">
-          {planOptions.map((option) => {
-            const active = planStatus === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={active}
-                className={`brief-chip${active ? ' is-active' : ''}`}
-                onClick={() => resetCustom(() => setPlanStatus(active ? '' : option))}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="brief-group">
-        <label className="brief-label" htmlFor="brief-notes">
-          4. Work Scope & Approximate Timeline (Optional)
+        <label htmlFor="city">
+          Location
+          <input
+            id="city"
+            placeholder="City or municipality"
+            list="locations"
+            maxLength={120}
+            value={city}
+            onChange={(e) => updateField(() => setCity(e.target.value))}
+          />
         </label>
-        <input
-          id="brief-notes"
-          type="text"
-          className="brief-input"
-          placeholder="e.g., 2-storey home build, kitchen cabinets, gate & carport..."
-          value={notes}
-          onChange={(e) => resetCustom(() => setNotes(e.target.value))}
-        />
-        <input
-          type="text"
-          aria-label="Target start month or timeline"
-          className="brief-input"
-          placeholder="Target start (e.g., Next month, Q2 2026)"
-          value={targetStart}
-          onChange={(e) => resetCustom(() => setTargetStart(e.target.value))}
-        />
+        <datalist id="locations">
+          {suggestedLocations.map((loc) => (
+            <option key={loc} value={loc} />
+          ))}
+        </datalist>
+
+        <div className="pair">
+          <label htmlFor="status">
+            Plans
+            <span className="select">
+              <select
+                id="status"
+                value={status}
+                onChange={(e) => updateField(() => setStatus(e.target.value))}
+              >
+                <option value="">Optional</option>
+                {planStatuses.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <Icon name="down" />
+            </span>
+          </label>
+
+          <label htmlFor="timeline">
+            Target start
+            <input
+              id="timeline"
+              maxLength={70}
+              placeholder="Month or timeframe"
+              value={timeline}
+              onChange={(e) => updateField(() => setTimeline(e.target.value))}
+            />
+          </label>
+        </div>
+
+        <label htmlFor="notes">
+          Scope of work
+          <textarea
+            id="notes"
+            rows={3}
+            placeholder="Tell us what you want to build or improve."
+            value={notes}
+            onChange={(e) => updateField(() => setNotes(e.target.value))}
+          />
+        </label>
+
+        <Link className="under" href="/services">
+          Choose from our services
+        </Link>
       </div>
 
-      <div className="brief-group">
-        <label className="brief-label" htmlFor="inquiry-template">
-          Message template
-        </label>
+      <div className="message">
+        <h3>Messenger inquiry</h3>
+        <p>Copy your draft, then paste it into Messenger.</p>
+
+        {refProject && (
+          <div id="reference">
+            <button
+              type="button"
+              id="removeRef"
+              aria-label={`Remove reference project ${refProject}`}
+              onClick={() => updateField(() => setRefProject(''))}
+            >
+              {refProject}
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
+
         <textarea
-          id="inquiry-template"
-          ref={field}
-          className="brief-textarea"
-          value={message}
-          onChange={(e) => setCustomDraft(e.target.value)}
-          rows={4}
+          id="text"
+          ref={textRef}
+          aria-label="Inquiry draft"
+          rows={7}
+          value={displayedText}
+          onChange={(e) => {
+            setCustomText(e.target.value);
+            setFeedback('');
+          }}
         />
-      </div>
 
-      <div className="brief-actions">
-        <button className="button outline" type="button" onClick={copyMessage}>
-          Copy Message
-        </button>
-        <a
-          className="button primary"
-          href={company.messenger}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open Messenger <span aria-hidden="true">↗</span>
-        </a>
-      </div>
+        <div className="buttons">
+          <button type="button" className="btn gold" id="copy" onClick={copyDraft}>
+            <Icon name="copy" />
+            Copy message
+          </button>
+          <a
+            className="btn ghost"
+            href={company.messenger}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Messenger
+          </a>
+        </div>
 
-      <p role="status" className="feedback" aria-live="polite">
-        {feedback}
-      </p>
+        <div role="status" id="feedback" aria-live="polite">
+          {feedback}
+        </div>
+
+        <div className="qr">
+          <Image
+            src={company.qrCode}
+            alt="Scan to open Prime Stallion on Messenger"
+            width={104}
+            height={104}
+          />
+          <span>Scan to chat on your phone</span>
+        </div>
+      </div>
     </div>
   );
 }

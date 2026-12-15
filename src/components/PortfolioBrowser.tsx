@@ -2,124 +2,111 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { Icon } from '@/components/Icons';
 import { ProjectCard } from '@/components/Sections';
-import {
-  projectCategories,
-  projects,
-  type Project,
-  type ProjectCategory,
-} from '@/content/projects';
+import { projects, type Project } from '@/content/projects';
 
-type FilterId = 'all' | ProjectCategory;
+const filterTypes = ['All', 'Build', 'Renovation', 'Commercial', 'Civil', 'Ongoing'] as const;
+type FilterType = (typeof filterTypes)[number];
 
-const validCategories = new Set<string>(projectCategories.map((c) => c.id));
+function mapCategory(project: Project): FilterType {
+  if (project.category === 'build') return 'Build';
+  if (project.category === 'renovate') return 'Renovation';
+  if (project.category === 'commercial') return 'Commercial';
+  if (project.category === 'develop') return 'Civil';
+  return 'Ongoing';
+}
 
-export function PortfolioBrowser({
-  items = projects,
-  showSearch = true,
-  limit,
-  syncQuery = false,
-}: {
-  items?: Project[];
-  showSearch?: boolean;
-  limit?: number;
-  syncQuery?: boolean;
-}) {
+const queryMap: Record<string, FilterType> = {
+  all: 'All',
+  build: 'Build',
+  renovate: 'Renovation',
+  renovation: 'Renovation',
+  commercial: 'Commercial',
+  develop: 'Civil',
+  civil: 'Civil',
+  ongoing: 'Ongoing',
+};
+
+export function PortfolioBrowser({ items = projects }: { items?: Project[] }) {
   const searchParams = useSearchParams();
-  const initialParam = syncQuery ? searchParams.get('category') : null;
-  const initialCategory: FilterId =
-    initialParam && validCategories.has(initialParam) ? (initialParam as FilterId) : 'all';
+  const initialParam = searchParams.get('category')?.toLowerCase() ?? '';
+  const initialFilter: FilterType = queryMap[initialParam] ?? 'All';
 
-  const [category, setCategory] = useState<FilterId>(initialCategory);
+  const [filter, setFilter] = useState<FilterType>(initialFilter);
   const [query, setQuery] = useState('');
 
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { all: items.length };
-    for (const item of items) {
-      map[item.category] = (map[item.category] ?? 0) + 1;
-    }
-    return map;
-  }, [items]);
-
-  const filtered = useMemo(() => {
+  const result = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((project) => {
-      if (category !== 'all' && project.category !== category) return false;
+    return items.filter((p) => {
+      if (filter !== 'All' && mapCategory(p) !== filter) return false;
       if (!q) return true;
-      return (
-        project.title.toLowerCase().includes(q) ||
-        project.location.toLowerCase().includes(q) ||
-        project.province.toLowerCase().includes(q) ||
-        project.year.toLowerCase().includes(q) ||
-        project.summary.toLowerCase().includes(q) ||
-        project.scope.some((s) => s.toLowerCase().includes(q))
-      );
+      const haystack = [
+        p.title,
+        p.location,
+        p.categoryLabel,
+        p.description,
+        p.summary,
+        p.year,
+        ...p.photos.map((photo) => photo.alt),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
     });
-  }, [items, category, query]);
-
-  const visible = limit ? filtered.slice(0, limit) : filtered;
+  }, [items, filter, query]);
 
   return (
-    <div>
-      <div className="filter-bar">
-        <div className="filter-pills" role="group" aria-label="Filter projects by category">
-          {projectCategories.map((cat) => {
-            const count = counts[cat.id] ?? 0;
-            if (cat.id !== 'all' && count === 0) return null;
-            const active = category === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={active}
-                className={`filter-pill${active ? ' is-active' : ''}`}
-                onClick={() => setCategory(cat.id)}
-              >
-                {cat.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-        {showSearch && (
-          <label>
-            <span className="skip-link">Search projects</span>
-            <input
-              type="search"
-              className="portfolio-search"
-              placeholder="Search city, project, or work..."
-              aria-label="Search projects by name, location, or scope"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        )}
-      </div>
-
-      <p className="portfolio-count" role="status" aria-live="polite">
-        Showing {visible.length} of {filtered.length} matching {filtered.length === 1 ? 'project' : 'projects'}
-      </p>
-
-      {visible.length > 0 ? (
-        <div className="project-grid">
-          {visible.map((project) => (
-            <ProjectCard key={project.slug} project={project} />
+    <>
+      <div className="toolbar">
+        <div className="tabs" role="group" aria-label="Filter projects by category">
+          {filterTypes.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={filter === tab}
+              onClick={() => setFilter(tab)}
+            >
+              {tab}
+            </button>
           ))}
         </div>
-      ) : (
-        <div className="coverage-bar">
-          <p>No projects match “{query}” in this category.</p>
-          <button
-            type="button"
-            className="button outline"
-            onClick={() => {
-              setCategory('all');
-              setQuery('');
-            }}
-          >
-            Reset Filters
-          </button>
-        </div>
-      )}
-    </div>
+
+        <label className="search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Search projects"
+            placeholder="Search projects"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <div id="matches" role="status" aria-live="polite">
+        {result.length} project{result.length === 1 ? '' : 's'}
+      </div>
+
+      <div className="grid" id="cards">
+        {result.length > 0 ? (
+          result.map((project) => <ProjectCard key={project.slug} project={project} />)
+        ) : (
+          <div className="empty">
+            <h3>No matching projects</h3>
+            <button
+              type="button"
+              className="under"
+              onClick={() => {
+                setFilter('All');
+                setQuery('');
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

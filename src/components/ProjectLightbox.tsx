@@ -1,138 +1,172 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { Icon } from '@/components/Icons';
 import { photoPath, type ProjectPhoto } from '@/content/projects';
+
+export function ProjectDetailGallery({
+  slug,
+  photos,
+  coverOnly = false,
+  onOpenIndex,
+}: {
+  slug: string;
+  photos: ProjectPhoto[];
+  coverOnly?: boolean;
+  onOpenIndex: (index: number) => void;
+}) {
+  if (coverOnly) {
+    const cover = photos[0];
+    return (
+      <button
+        type="button"
+        className="photo"
+        aria-label="Enlarge cover photo"
+        onClick={() => onOpenIndex(0)}
+      >
+        <Image
+          src={photoPath(slug, cover.file)}
+          alt={cover.alt}
+          fill
+          sizes="(max-width: 890px) 100vw, 52vw"
+          preload
+        />
+        <Icon name="expand" />
+      </button>
+    );
+  }
+
+  return (
+    <div className="gallery">
+      {photos.map((photo, index) => (
+        <button
+          type="button"
+          className="photo"
+          key={photo.file}
+          aria-label={`View photo ${index + 1}: ${photo.alt}`}
+          onClick={() => onOpenIndex(index)}
+        >
+          <Image
+            src={photoPath(slug, photo.file)}
+            alt={photo.alt}
+            fill
+            sizes="(max-width: 620px) 100vw, (max-width: 890px) 50vw, 33vw"
+          />
+          <Icon name="expand" />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ProjectLightbox({
   slug,
   title,
   photos,
+  openIndex,
+  onClose,
+  onMove,
 }: {
   slug: string;
   title: string;
   photos: ProjectPhoto[];
+  openIndex: number | null;
+  onClose: () => void;
+  onMove: (delta: number) => void;
 }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const isOpen = openIndex !== null;
 
   useEffect(() => {
-    if (openIndex === null) return;
-    closeBtnRef.current?.focus();
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setOpenIndex(null);
-      } else if (e.key === 'ArrowRight') {
-        setOpenIndex((prev) => (prev === null ? null : (prev + 1) % photos.length));
-      } else if (e.key === 'ArrowLeft') {
-        setOpenIndex((prev) => (prev === null ? null : (prev - 1 + photos.length) % photos.length));
-      }
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
     }
+  }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') onMove(1);
+      else if (e.key === 'ArrowLeft') onMove(-1);
+    };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openIndex, photos.length]);
+  }, [isOpen, onMove]);
 
-  function close() {
-    setOpenIndex(null);
-    lastTriggerRef.current?.focus();
-  }
-
-  const activePhoto = openIndex !== null ? photos[openIndex] : null;
+  const activeIndex = openIndex ?? 0;
+  const active = photos[activeIndex] ?? photos[0];
 
   return (
-    <>
-      <div className="photo-grid">
-        {photos.map((photo, index) => (
-          <figure className="gallery-card" key={photo.file}>
-            <button
-              type="button"
-              className="gallery-trigger"
-              aria-label={`Expand ${photo.caption}`}
-              onClick={(e) => {
-                lastTriggerRef.current = e.currentTarget;
-                setOpenIndex(index);
-              }}
-            >
+    <dialog
+      ref={dialogRef}
+      id="lightbox"
+      className="lightbox"
+      aria-label={`${title} project gallery`}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+      onTouchStart={(e) => {
+        touchStart.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+        };
+      }}
+      onTouchEnd={(e) => {
+        if (!touchStart.current) return;
+        const dx = touchStart.current.x - e.changedTouches[0].clientX;
+        const dy = Math.abs(touchStart.current.y - e.changedTouches[0].clientY);
+        touchStart.current = null;
+        if (Math.abs(dx) > 55 && dy < 60) onMove(dx > 0 ? 1 : -1);
+      }}
+    >
+      {isOpen && (
+        <div className="dialogInner">
+          <button
+            type="button"
+            className="round exit"
+            aria-label="Close gallery"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
+          <button
+            type="button"
+            className="round"
+            aria-label="Previous photo"
+            onClick={() => onMove(-1)}
+          >
+            <Icon name="left" />
+          </button>
+          <figure>
+            <div className="lightboxImgWrap">
               <Image
-                src={photoPath(slug, photo.file)}
-                alt={photo.alt}
+                src={photoPath(slug, active.file)}
+                alt={active.alt}
                 fill
-                sizes="(max-width: 580px) 100vw, (max-width: 960px) 50vw, 33vw"
+                sizes="90vw"
               />
-              <span className="gallery-zoom-hint" aria-hidden="true">
-                Expand ↗
-              </span>
-            </button>
-            <figcaption>
-              {photo.stage && <span className="gallery-stage-tag">{photo.stage}</span>}
-              <span>{photo.caption}</span>
+            </div>
+            <figcaption aria-live="polite">
+              {activeIndex + 1} / {photos.length} &nbsp; {active.alt}
             </figcaption>
           </figure>
-        ))}
-      </div>
-
-      {activePhoto && openIndex !== null && (
-        <div
-          className="lightbox-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${title} photo viewer`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close();
-          }}
-        >
-          <div className="lightbox-dialog">
-            <div className="lightbox-bar">
-              <p className="mono" style={{ fontSize: '0.82rem', color: 'var(--gold-bright)' }}>
-                {String(openIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}
-                {activePhoto.stage ? ` · ${activePhoto.stage}` : ''}
-              </p>
-              <button
-                ref={closeBtnRef}
-                type="button"
-                className="button outline"
-                onClick={close}
-              >
-                Close (Esc)
-              </button>
-            </div>
-            <div className="lightbox-stage">
-              <Image
-                src={photoPath(slug, activePhoto.file)}
-                alt={activePhoto.alt}
-                fill
-                sizes="95vw"
-              />
-            </div>
-            <div className="lightbox-footer">
-              <p className="lightbox-caption">{activePhoto.caption}</p>
-              {photos.length > 1 && (
-                <div className="lightbox-nav">
-                  <button
-                    type="button"
-                    className="button outline"
-                    onClick={() =>
-                      setOpenIndex((openIndex - 1 + photos.length) % photos.length)
-                    }
-                  >
-                    ← Previous
-                  </button>
-                  <button
-                    type="button"
-                    className="button primary"
-                    onClick={() => setOpenIndex((openIndex + 1) % photos.length)}
-                  >
-                    Next →
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          <button
+            type="button"
+            className="round"
+            aria-label="Next photo"
+            onClick={() => onMove(1)}
+          >
+            <Icon name="right" />
+          </button>
         </div>
       )}
-    </>
+    </dialog>
   );
 }

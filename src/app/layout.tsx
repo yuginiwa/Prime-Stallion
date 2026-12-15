@@ -1,37 +1,34 @@
-import type { Metadata } from 'next';
-import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { DM_Sans, Space_Grotesk } from 'next/font/google';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 import { canIndex, company, siteOrigin } from '@/content/site';
 import './globals.css';
 
-const displayFont = Space_Grotesk({
+const spaceFont = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display',
+  weight: ['700'],
+  variable: '--font-space',
   display: 'swap',
 });
 
-const bodyFont = Plus_Jakarta_Sans({
+const dmFont = DM_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-mono',
+  weight: ['400', '700'],
+  variable: '--font-dm',
   display: 'swap',
 });
 
 const description =
-  'Prime Stallion Construction and Development Inc. — Residential design-build, renovations, commercial fit-outs, civil works, and landscaping across Cavite, Nuvali, Batangas, and Metro Manila.';
+  'Prime Stallion Construction and Development Inc. View residential builds, renovations, commercial fit-outs and site development projects across Luzon.';
+
+export const viewport: Viewport = {
+  themeColor: '#111211',
+};
 
 export const metadata: Metadata = {
   ...(siteOrigin ? { metadataBase: new URL(siteOrigin) } : {}),
   title: {
-    default: 'Prime Stallion | Construction, Renovation & Development',
+    default: 'Prime Stallion • Construction & Development',
     template: '%s | Prime Stallion',
   },
   description,
@@ -48,16 +45,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en-PH"
-      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
-    >
+    <html lang="en-PH" className={`${spaceFont.variable} ${dmFont.variable}`}>
       <body>
-        <a className="skip-link" href="#main-content">
+        <a href="#main-content" id="skip">
           Skip to content
         </a>
         <SiteHeader />
-        <main id="main-content">{children}</main>
+        <main id="main-content" tabIndex={-1}>
+          {children}
+        </main>
         <SiteFooter />
       </body>
     </html>

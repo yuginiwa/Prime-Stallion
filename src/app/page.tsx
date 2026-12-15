@@ -1,144 +1,70 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { Suspense } from 'react';
 import { HeroMotion } from '@/components/HeroMotion';
-import { PortfolioBrowser } from '@/components/PortfolioBrowser';
-import { Eyebrow, ProjectCta, ProjectGrid, ServiceCard } from '@/components/Sections';
-import { ceoMessage, processSteps, whyChooseUs } from '@/content/profile';
+import {
+  Cue,
+  HowWeWork,
+  ProjectCard,
+  ProjectCta,
+  serviceLanes,
+} from '@/components/Sections';
 import { projects } from '@/content/projects';
-import { services, siteOrigin } from '@/content/site';
+import { siteOrigin } from '@/content/site';
 
 export const metadata = {
   alternates: { canonical: siteOrigin ? '/' : undefined },
 };
 
+const selectedSlugs = [
+  'avida-settings-nuvali',
+  'carmona-renovation',
+  'amaia-series-nuvali',
+] as const;
+
 export default function Home() {
+  const selected = selectedSlugs
+    .map((slug) => projects.find((p) => p.slug === slug))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
   return (
-    <div className="home-page">
+    <>
       <HeroMotion />
 
-      <section id="services" aria-labelledby="services-title" className="section wrap">
-        <div className="section-heading">
-          <div>
-            <Eyebrow>Our services</Eyebrow>
-            <h2 id="services-title">Build. Renovate. Develop.</h2>
-          </div>
-          <p>
-            Four integrated construction and development disciplines — from ground-up residences and custom interiors to civil roadworks and landscaping.
-          </p>
+      <section className="wrap section selected">
+        <div className="row heading">
+          <h2>Selected Projects</h2>
+          <Link className="under" href="/projects">
+            View all<span> projects</span>
+          </Link>
         </div>
-        <div className="service-grid service-grid-four">
-          {services.map((service) => (
-            <ServiceCard service={service} key={service.id} />
+        <div className="grid">
+          {selected.map((project) => (
+            <ProjectCard key={project.slug} project={project} />
           ))}
         </div>
       </section>
 
-      <section className="section light" aria-labelledby="selected-projects-title">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>See how we build</Eyebrow>
-              <h2 id="selected-projects-title">Selected projects.</h2>
-            </div>
-            <Link className="text-link" href="/projects">
-              View All {projects.length} Projects <span aria-hidden="true">↗</span>
+      <section className="dark services">
+        <div className="wrap section split">
+          <div>
+            <Cue>Expertise</Cue>
+            <h2>Our Services</h2>
+            <Link className="under" href="/services">
+              Explore services
             </Link>
           </div>
-          <Suspense fallback={<ProjectGrid limit={6} />}>
-            <PortfolioBrowser items={projects} showSearch={false} limit={6} />
-          </Suspense>
-          <div className="actions">
-            <Link className="button primary" href="/projects">
-              Explore Complete Portfolio ({projects.length} Projects) <span aria-hidden="true">↗</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section-elevated" aria-labelledby="why-choose-title">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>Our commitment</Eyebrow>
-              <h2 id="why-choose-title">Why choose Prime Stallion.</h2>
-            </div>
-            <p>
-              Every build combines engineering rigor, transparent communication, and dependable craftsmanship from groundworks to turnover.
-            </p>
-          </div>
-          <div className="pillars-grid">
-            {whyChooseUs.map((pillar) => (
-              <article className="pillar-card" key={pillar.title}>
-                <div className="pillar-thumb">
-                  <Image
-                    src={pillar.image}
-                    alt={pillar.alt}
-                    fill
-                    sizes="(max-width: 580px) 100vw, (max-width: 960px) 50vw, 33vw"
-                  />
-                  <span className="pillar-num">{pillar.number}</span>
-                </div>
-                <div className="pillar-body">
-                  <h3>{pillar.title}</h3>
-                  <p>{pillar.body}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section light" aria-labelledby="process-title">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>How we work</Eyebrow>
-              <h2 id="process-title">From first message to turnover.</h2>
-            </div>
-            <p>A straightforward four-step process built for local and remote property owners.</p>
-          </div>
-          <div className="process-grid">
-            {processSteps.map((step) => (
-              <article className="process-card" key={step.step}>
-                <span className="process-step">STEP {step.step}</span>
-                <h3>{step.title}</h3>
-                <p>{step.summary}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section wrap" aria-labelledby="leadership-spotlight">
-        <div className="ceo-layout">
-          <div className="ceo-portrait">
-            <Image
-              src={ceoMessage.photo}
-              alt={`${ceoMessage.name}, ${ceoMessage.role}`}
-              fill
-              sizes="(max-width: 960px) 280px, 320px"
-            />
-          </div>
-          <div className="ceo-copy">
-            <Eyebrow>Leadership</Eyebrow>
-            <h2 id="leadership-spotlight">A message from our CEO.</h2>
-            <p>{ceoMessage.paragraphs[0]}</p>
-            <p>{ceoMessage.paragraphs[2]}</p>
-            <div className="ceo-sig">
-              <strong>{ceoMessage.name}</strong>
-              <span>{ceoMessage.role}</span>
-            </div>
-            <div className="actions" style={{ marginTop: '8px' }}>
-              <Link className="text-link" href="/about">
-                Read Full Message & Meet the Team <span aria-hidden="true">↗</span>
+          <div className="serviceList">
+            {serviceLanes.map((lane) => (
+              <Link key={lane.key} href={`/services?lane=${lane.key}#scope`}>
+                <h3>{lane.name}</h3>
+                <p>{lane.description}</p>
               </Link>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
+      <HowWeWork />
       <ProjectCta />
-    </div>
+    </>
   );
 }

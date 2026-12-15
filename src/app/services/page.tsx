@@ -1,89 +1,46 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ScopeSelector } from '@/components/ScopeSelector';
-import { Eyebrow, PageIntro, ProjectCta } from '@/components/Sections';
-import { services, siteOrigin, type ServiceId } from '@/content/site';
+import { getLanePhoto, serviceLanes } from '@/components/Sections';
+import { siteOrigin } from '@/content/site';
 
 export const metadata = {
-  title: 'Services & Capabilities',
+  title: 'Services',
   description:
-    'Explore Prime Stallion’s construction, interior renovation, civil site development, exterior landscaping, and specialized glass, aluminum, steel, and lighting capabilities.',
+    'Design & build, renovation & interiors, civil & industrial works, and landscape & exterior services across Luzon.',
   alternates: { canonical: siteOrigin ? '/services' : undefined },
-};
-
-const servicePortfolioCategory: Record<ServiceId, string> = {
-  build: 'build',
-  renovate: 'renovate',
-  develop: 'develop',
-  landscape: 'ongoing',
 };
 
 export default function Services() {
   return (
     <>
-      <PageIntro
-        label="Our services"
-        title="Build. Renovate. Develop."
-        body="From ground-up residential design-build and bespoke interiors to civil roadworks, industrial slabs, and exterior landscaping — explore our capabilities and pick the exact items you need."
-      />
-
-      <section className="section wrap" aria-label="Core service lanes">
-        <div className="service-grid">
-          {services.map((service) => (
-            <section className="service-card service-detail" key={service.id} id={service.id}>
-              <Eyebrow>
-                {service.number} · {service.name}
-              </Eyebrow>
-              <h2>{service.title}</h2>
-              <p className="service-summary">{service.summary}</p>
-              <h3>Services include</h3>
-              <ul>
-                {service.scope.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              {service.id === 'build' && (
-                <p className="service-note">
-                  For design-build projects, drawings and technical disciplines are signed and sealed by the appropriate licensed professionals.
-                </p>
-              )}
-              <h3>What to share first</h3>
-              <ul>
-                {service.points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-              <div className="service-actions">
-                <Link className="button primary" href={`/contact?service=${service.id}`}>
-                  {service.cta} <span aria-hidden="true">↗</span>
-                </Link>
-                <Link
-                  className="text-link"
-                  href={`/projects?category=${servicePortfolioCategory[service.id]}`}
-                >
-                  View Matching Projects <span aria-hidden="true">↗</span>
-                </Link>
-              </div>
-            </section>
-          ))}
+      <section className="wrap section">
+        <h1 className="heading">Services</h1>
+        <div className="grid four">
+          {serviceLanes.map((lane) => {
+            const img = getLanePhoto(lane);
+            return (
+              <Link className="card" key={lane.key} href={`/services?lane=${lane.key}#scope`}>
+                <div className="photo">
+                  <Image
+                    src={img.src}
+                    alt={img.alt}
+                    fill
+                    sizes="(max-width: 620px) 100vw, (max-width: 1060px) 50vw, 25vw"
+                  />
+                </div>
+                <h3>{lane.name}</h3>
+                <p>{lane.description}</p>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      <section id="capabilities" className="section light" aria-labelledby="capabilities-title">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>Company profile capabilities</Eyebrow>
-              <h2 id="capabilities-title">Full capabilities & scope builder</h2>
-            </div>
-            <p>
-              All 32 specialized capabilities from our Company Profile. Click any items you need to pre-fill your inquiry brief.
-            </p>
-          </div>
-          <ScopeSelector />
-        </div>
-      </section>
-
-      <ProjectCta />
+      <Suspense fallback={null}>
+        <ScopeSelector />
+      </Suspense>
     </>
   );
 }

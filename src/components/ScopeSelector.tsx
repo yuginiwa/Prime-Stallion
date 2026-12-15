@@ -1,91 +1,160 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { capabilities } from '@/content/profile';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Icon } from '@/components/Icons';
+import { serviceLanes, type ServiceLaneKey } from '@/components/Sections';
+
+const scopeGroups = [
+  {
+    name: 'Construction',
+    items: [
+      'Gates and Fence Installation',
+      'Tile and Kitchen Works',
+      'Wall Bricks and Pavers Installation',
+      'Roofing Works',
+      'Residential Unit Construction',
+      'Road Pavements',
+      'Curbs and Gutters Construction',
+      'Retaining Wall Installation',
+      'M.E.P Works',
+      'Drainage System',
+      'Design & Build',
+      'Civil Works',
+      'Renovation',
+    ],
+  },
+  {
+    name: 'Interior works',
+    items: [
+      'Fit-out Works',
+      'Woodworks',
+      'Bespoke Joinery',
+      'Cladding & Panelling',
+      'Flooring & Walls',
+      'False Ceiling Installation',
+      'Painting Services',
+      'Gypsum Works',
+      'Cabinet Design & Fabrication',
+    ],
+  },
+  {
+    name: 'Exterior & landscaping',
+    items: [
+      'Grotto Construction',
+      'Waterfalls Installation',
+      'Wall/Rustic Design',
+      'Rock Garden Creation',
+      'Vertical Garden Setup',
+      'Floor Design for Landscapes',
+      'Bamboo Fence Installation',
+      'Grass Planting',
+    ],
+  },
+  {
+    name: 'Specialized works',
+    items: ['Glass, Aluminum & Steel Works', 'Lighting Installation'],
+  },
+] as const;
+
+const allOptions: string[] = scopeGroups.flatMap((g) => [...g.items]);
+
+const laneToOpenGroup: Record<ServiceLaneKey, number> = {
+  build: 0,
+  renovate: 1,
+  develop: 0,
+  landscape: 2,
+};
 
 export function ScopeSelector() {
+  const searchParams = useSearchParams();
+  const laneParam = searchParams.get('lane') as ServiceLaneKey | null;
+  const validLane = serviceLanes.some((l) => l.key === laneParam) ? laneParam : null;
+  const defaultOpenIndex = validLane ? laneToOpenGroup[validLane] : 0;
+
   const [selected, setSelected] = useState<string[]>([]);
 
-  function toggleItem(item: string) {
+  useEffect(() => {
+    if (validLane) {
+      document.getElementById('scope')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [validLane]);
+
+  function toggle(item: string, checked: boolean) {
     setSelected((prev) =>
-      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item],
+      checked ? (prev.includes(item) ? prev : [...prev, item]) : prev.filter((x) => x !== item),
     );
   }
 
-  // Pick a sensible default service lane based on selected capabilities
-  const inferredService = (() => {
+  function inferLane(): string {
+    if (validLane) return validLane;
     if (selected.length === 0) return '';
-    const first = capabilities.find((group) =>
-      group.items.some((item) => selected.includes(item)),
-    );
-    return first?.serviceId ?? '';
-  })();
+    const pos = allOptions.indexOf(selected[0]);
+    if (pos < 0) return '';
+    if (pos >= 22) return 'landscape';
+    if (pos >= 13 || [1, 3, 12].includes(pos)) return 'renovate';
+    if ([5, 6, 7, 9, 11].includes(pos)) return 'develop';
+    return 'build';
+  }
 
   const params = new URLSearchParams();
-  if (inferredService) params.set('service', inferredService);
+  const inferred = inferLane();
+  if (inferred) params.set('service', inferred);
   if (selected.length > 0) params.set('scope', selected.join(', '));
-  const briefHref = params.toString() ? `/contact?${params.toString()}` : '/contact';
+  const continueHref = params.toString() ? `/contact?${params.toString()}` : '/contact';
 
   return (
-    <div>
-      <div className="capabilities-grid">
-        {capabilities.map((group) => (
-          <div className="capability-group" key={group.id} id={group.id}>
-            <div className="capability-head">
-              <h3>{group.title}</h3>
-              <span className="capability-num">{group.number}</span>
-            </div>
-            <p style={{ color: 'var(--paper-muted)', fontSize: '0.92rem' }}>{group.summary}</p>
-            <div className="capability-chips" role="group" aria-label={`Select ${group.title}`}>
-              {group.items.map((item) => {
-                const isSelected = selected.includes(item);
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-pressed={isSelected}
-                    className={`scope-chip${isSelected ? ' is-selected' : ''}`}
-                    onClick={() => toggleItem(item)}
-                  >
-                    <span aria-hidden="true">{isSelected ? '✓' : '+'}</span>
-                    <span>{item}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="scope-tray" role="region" aria-label="Selected scope summary">
+    <section className="muted" id="scope" aria-labelledby="scope-heading">
+      <div className="wrap section split">
         <div>
-          <strong className="mono" style={{ color: 'var(--gold-bright)', fontSize: '0.82rem' }}>
-            {selected.length === 0
-              ? 'OPTIONAL: TAP SERVICES ABOVE TO BUILD YOUR BRIEF'
-              : `${selected.length} ${selected.length === 1 ? 'SERVICE' : 'SERVICES'} SELECTED`}
-          </strong>
-          <p>
-            {selected.length === 0
-              ? 'Select any combination of construction, interior, landscaping, or specialized works to pre-fill your Messenger inquiry.'
-              : selected.join(' · ')}
-          </p>
+          <h2 id="scope-heading">Build your scope</h2>
+          <p>Select the work you need for your inquiry.</p>
         </div>
-        <div className="actions" style={{ marginTop: 0 }}>
-          {selected.length > 0 && (
-            <button
-              type="button"
-              className="button outline"
-              onClick={() => setSelected([])}
-            >
-              Clear
-            </button>
-          )}
-          <Link className="button primary" href={briefHref}>
-            {selected.length > 0 ? 'Continue with Selected Scope ↗' : 'Discuss Your Scope ↗'}
-          </Link>
+        <div>
+          {scopeGroups.map((group, idx) => (
+            <details key={group.name} open={idx === defaultOpenIndex}>
+              <summary>
+                {group.name}
+                <Icon name="plus" />
+              </summary>
+              <div className="choices">
+                {group.items.map((item) => (
+                  <label key={item}>
+                    <input
+                      type="checkbox"
+                      value={item}
+                      checked={selected.includes(item)}
+                      onChange={(e) => toggle(item, e.target.checked)}
+                    />
+                    {item}
+                  </label>
+                ))}
+              </div>
+            </details>
+          ))}
+
+          <div className="row summary">
+            <div>
+              <span id="count" aria-live="polite">
+                {selected.length} selected
+              </span>{' '}
+              <button
+                type="button"
+                className="under"
+                id="clear"
+                hidden={selected.length === 0}
+                onClick={() => setSelected([])}
+              >
+                Clear
+              </button>
+            </div>
+            <Link className="btn black" href={continueHref}>
+              Continue to inquiry
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,150 +1,71 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Eyebrow, PageIntro, ProjectCta } from '@/components/Sections';
-import {
-  aboutStory,
-  ceoMessage,
-  milestones,
-  team,
-  whyChooseUs,
-} from '@/content/profile';
-import { company, siteOrigin } from '@/content/site';
+import { Cue, HowWeWork, ProjectCta } from '@/components/Sections';
+import { team } from '@/content/profile';
+import { photoPath, projects } from '@/content/projects';
+import { siteOrigin } from '@/content/site';
 
 export const metadata = {
-  title: 'About the Company',
+  title: 'About',
   description:
-    'Meet the Prime Stallion leadership and project team, read the message from CEO Engr. Annalyn Toledo, and learn about our roots since August 2021 in Dasmariñas, Cavite.',
+    'Rooted in Dasmariñas, Cavite since 2021. Meet the Prime Stallion engineers, designers, and site leaders building across Luzon.',
   alternates: { canonical: siteOrigin ? '/about' : undefined },
 };
 
 export default function About() {
+  const carmona = projects.find((p) => p.slug === 'carmona-renovation') ?? projects[0];
+  const heroPhoto = carmona.photos[0];
+
   return (
     <>
-      <PageIntro
-        label="Company profile"
-        title="About Prime Stallion."
-        body={`${company.name} — ${company.tagline}`}
-      />
-
-      <section className="wrap section" aria-labelledby="our-story">
-        <div className="about-strip">
-          <div>
-            <Eyebrow>Our story</Eyebrow>
-            <h2 id="our-story">Rooted in Cavite. Built to endure.</h2>
-            <blockquote className="commitment-quote">
-              “{aboutStory.commitmentQuote}”
-            </blockquote>
-          </div>
-          <div>
-            <p>{aboutStory.lead}</p>
-            <p>{aboutStory.body}</p>
-            <div className="actions" style={{ marginTop: '8px' }}>
-              <Link className="text-link" href="/services#capabilities">
-                Explore all 32 capabilities <span aria-hidden="true">↗</span>
-              </Link>
-              <Link className="text-link" href="/projects">
-                Explore all 20 projects <span aria-hidden="true">↗</span>
-              </Link>
-            </div>
-          </div>
+      <section className="wrap section about split">
+        <div>
+          <Cue>About Prime Stallion</Cue>
+          <h1>Rooted in Cavite.</h1>
+          <p className="lede">
+            We started in Dasmariñas in 2021. Today, our engineers, designers and site teams build homes, workplaces and infrastructure across Luzon.
+          </p>
+          <p>Cavite, Laguna, Batangas, Metro Manila, Rizal, Bulacan and Zambales.</p>
+          <Link href="/projects" className="under">
+            See our work
+          </Link>
         </div>
-
-        <div className="timeline-grid" aria-label="Company milestones">
-          {milestones.map((item) => (
-            <article className="timeline-item" key={item.year}>
-              <span className="timeline-year">{item.year}</span>
-              <h3>{item.title}</h3>
-              <p>{item.detail}</p>
-            </article>
-          ))}
+        <div className="photo">
+          <Image
+            src={photoPath(carmona.slug, heroPhoto.file)}
+            alt={heroPhoto.alt}
+            fill
+            sizes="(max-width: 890px) 100vw, 52vw"
+            preload
+          />
         </div>
       </section>
 
-      <section className="section section-elevated" aria-labelledby="ceo-message-title">
-        <div className="wrap ceo-layout">
-          <div className="ceo-portrait">
-            <Image
-              src={ceoMessage.photo}
-              alt={`${ceoMessage.name}, ${ceoMessage.role}`}
-              fill
-              sizes="(max-width: 960px) 280px, 320px"
-            />
-          </div>
-          <div className="ceo-copy">
-            <Eyebrow>Leadership</Eyebrow>
-            <h2 id="ceo-message-title">A message from our CEO.</h2>
-            {ceoMessage.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-            <div className="ceo-sig">
-              <strong>{ceoMessage.name}</strong>
-              <span>{ceoMessage.role}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section light" aria-labelledby="our-team">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>Leadership & project team</Eyebrow>
-              <h2 id="our-team">Meet the team.</h2>
-            </div>
-            <p>
-              Licensed engineers, architects, quantity surveyors, and site leaders guiding every project from planning to handover.
-            </p>
-          </div>
-          <ul className="team-grid" role="list">
+      <section className="muted" aria-labelledby="team-heading">
+        <div className="wrap section">
+          <h2 className="heading" id="team-heading">
+            Meet the Team
+          </h2>
+          <div className="team">
             {team.map((member) => (
-              <li className="team-card" key={member.name}>
-                <div className="team-photo">
+              <article key={member.name}>
+                <div className="team-avatar">
                   <Image
                     src={member.photo}
-                    alt={`${member.name} — ${member.role}`}
+                    alt={member.name}
                     fill
-                    sizes="(max-width: 580px) 100vw, (max-width: 960px) 50vw, 30vw"
+                    sizes="88px"
                   />
                 </div>
-                <div className="team-meta">
-                  <h3>{member.name}</h3>
-                  <p className="team-role">{member.role}</p>
-                  <p className="team-focus">{member.focus}</p>
-                </div>
-              </li>
+                <h3>{member.name}</h3>
+                <p>{member.role}</p>
+              </article>
             ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="section wrap" aria-labelledby="about-pillars">
-        <div className="section-heading">
-          <div>
-            <Eyebrow>Why choose us</Eyebrow>
-            <h2 id="about-pillars">Five pillars behind every build.</h2>
           </div>
         </div>
-        <div className="pillars-grid">
-          {whyChooseUs.map((pillar) => (
-            <article className="pillar-card" key={pillar.title}>
-              <div className="pillar-thumb">
-                <Image
-                  src={pillar.image}
-                  alt={pillar.alt}
-                  fill
-                  sizes="(max-width: 580px) 100vw, (max-width: 960px) 50vw, 33vw"
-                />
-                <span className="pillar-num">{pillar.number}</span>
-              </div>
-              <div className="pillar-body">
-                <h3>{pillar.title}</h3>
-                <p>{pillar.body}</p>
-              </div>
-            </article>
-          ))}
-        </div>
       </section>
 
+      <HowWeWork />
       <ProjectCta />
     </>
   );
