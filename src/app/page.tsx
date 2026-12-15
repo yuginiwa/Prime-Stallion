@@ -1,37 +1,144 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { HeroMotion } from '@/components/HeroMotion';
+import { PortfolioBrowser } from '@/components/PortfolioBrowser';
 import { Eyebrow, ProjectCta, ProjectGrid, ServiceCard } from '@/components/Sections';
-import { photoPath, projects } from '@/content/projects';
-import { company, services, siteOrigin } from '@/content/site';
-import { teamRoots } from '@/content/profile';
+import { ceoMessage, processSteps, whyChooseUs } from '@/content/profile';
+import { projects } from '@/content/projects';
+import { services, siteOrigin } from '@/content/site';
 
-export const metadata = { alternates: { canonical: siteOrigin ? '/' : undefined } };
+export const metadata = {
+  alternates: { canonical: siteOrigin ? '/' : undefined },
+};
 
 export default function Home() {
-  const featured = projects.find(project => project.slug === 'carmona-renovation') ?? projects[0];
-  return <div className="home-page">
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-photo">
-        <Image src={photoPath(featured.slug, featured.photos[0].file)} alt={featured.photos[0].alt} fill sizes="100vw" preload />
-      </div>
-      <div className="wrap hero-inner">
-        <div className="hero-copy">
-          <Eyebrow>Construction, renovation & development</Eyebrow>
-          <h1 id="hero-title">Building Strength. <span>Creating Legacy.</span></h1>
-          <p className="lead">From new homes and renovations to civil works and landscaping, see what we do and tell us what you’re planning.</p>
-          <div className="actions"><Link className="button primary" href="/contact">Discuss Your Project <span aria-hidden="true">↗</span></Link><Link className="button outline" href="/projects">View Our Work</Link></div>
+  return (
+    <div className="home-page">
+      <HeroMotion />
+
+      <section id="services" aria-labelledby="services-title" className="section wrap">
+        <div className="section-heading">
+          <div>
+            <Eyebrow>Our services</Eyebrow>
+            <h2 id="services-title">Build. Renovate. Develop.</h2>
+          </div>
+          <p>
+            Four integrated construction and development disciplines — from ground-up residences and custom interiors to civil roadworks and landscaping.
+          </p>
         </div>
-        <div className="hero-credit">
-          <span>Featured project</span>
-          <Link href={`/projects/${featured.slug}`}>{featured.title} · {featured.location} <b aria-hidden="true">↗</b></Link>
+        <div className="service-grid service-grid-four">
+          {services.map((service) => (
+            <ServiceCard service={service} key={service.id} />
+          ))}
         </div>
-      </div>
-    </section>
-    <section id="services" aria-labelledby="services-title" className="section wrap"><div className="section-heading"><div><Eyebrow>Our services</Eyebrow><h2 id="services-title">Build. Renovate. Develop.</h2></div><p>Choose the service that fits your project, from a new home or renovation to housing and site development.</p></div><div className="service-grid service-grid-three">{services.map(service => <ServiceCard service={service} key={service.id} />)}</div></section>
-    <section className="section light"><div className="wrap"><div className="section-heading"><div><Eyebrow>See how we build</Eyebrow><h2>Selected projects.</h2></div><Link className="text-link" href="/projects">All Projects <span aria-hidden="true">↗</span></Link></div><ProjectGrid limit={3} />
-      {process.env.LOCAL_PROJECT_REVIEW === 'true' && !process.env.VERCEL && <Link className="text-link home-review-link" href="/projects#project-review">Preview more projects from Materials for Posting <span aria-hidden="true">↗</span></Link>}
-    </div></section>
-    <section className="section wrap about-strip"><div><Eyebrow>Company profile</Eyebrow><h2>About Prime Stallion.</h2></div><div><p>{company.name} works across design-build, renovations, civil works, and landscaping. {teamRoots}</p><Link className="text-link" href="/about">About the Company <span aria-hidden="true">↗</span></Link></div></section>
-    <ProjectCta />
-  </div>;
+      </section>
+
+      <section className="section light" aria-labelledby="selected-projects-title">
+        <div className="wrap">
+          <div className="section-heading">
+            <div>
+              <Eyebrow>See how we build</Eyebrow>
+              <h2 id="selected-projects-title">Selected projects.</h2>
+            </div>
+            <Link className="text-link" href="/projects">
+              View All {projects.length} Projects <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+          <Suspense fallback={<ProjectGrid limit={6} />}>
+            <PortfolioBrowser items={projects} showSearch={false} limit={6} />
+          </Suspense>
+          <div className="actions">
+            <Link className="button primary" href="/projects">
+              Explore Complete Portfolio ({projects.length} Projects) <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="section section-elevated" aria-labelledby="why-choose-title">
+        <div className="wrap">
+          <div className="section-heading">
+            <div>
+              <Eyebrow>Our commitment</Eyebrow>
+              <h2 id="why-choose-title">Why choose Prime Stallion.</h2>
+            </div>
+            <p>
+              Every build combines engineering rigor, transparent communication, and dependable craftsmanship from groundworks to turnover.
+            </p>
+          </div>
+          <div className="pillars-grid">
+            {whyChooseUs.map((pillar) => (
+              <article className="pillar-card" key={pillar.title}>
+                <div className="pillar-thumb">
+                  <Image
+                    src={pillar.image}
+                    alt={pillar.alt}
+                    fill
+                    sizes="(max-width: 580px) 100vw, (max-width: 960px) 50vw, 33vw"
+                  />
+                  <span className="pillar-num">{pillar.number}</span>
+                </div>
+                <div className="pillar-body">
+                  <h3>{pillar.title}</h3>
+                  <p>{pillar.body}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section light" aria-labelledby="process-title">
+        <div className="wrap">
+          <div className="section-heading">
+            <div>
+              <Eyebrow>How we work</Eyebrow>
+              <h2 id="process-title">From first message to turnover.</h2>
+            </div>
+            <p>A straightforward four-step process built for local and remote property owners.</p>
+          </div>
+          <div className="process-grid">
+            {processSteps.map((step) => (
+              <article className="process-card" key={step.step}>
+                <span className="process-step">STEP {step.step}</span>
+                <h3>{step.title}</h3>
+                <p>{step.summary}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section wrap" aria-labelledby="leadership-spotlight">
+        <div className="ceo-layout">
+          <div className="ceo-portrait">
+            <Image
+              src={ceoMessage.photo}
+              alt={`${ceoMessage.name}, ${ceoMessage.role}`}
+              fill
+              sizes="(max-width: 960px) 280px, 320px"
+            />
+          </div>
+          <div className="ceo-copy">
+            <Eyebrow>Leadership</Eyebrow>
+            <h2 id="leadership-spotlight">A message from our CEO.</h2>
+            <p>{ceoMessage.paragraphs[0]}</p>
+            <p>{ceoMessage.paragraphs[2]}</p>
+            <div className="ceo-sig">
+              <strong>{ceoMessage.name}</strong>
+              <span>{ceoMessage.role}</span>
+            </div>
+            <div className="actions" style={{ marginTop: '8px' }}>
+              <Link className="text-link" href="/about">
+                Read Full Message & Meet the Team <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <ProjectCta />
+    </div>
+  );
 }
