@@ -4,7 +4,7 @@ type Project = { slug: string; title: string; location: string; status: string; 
 
 export const projects: Project[] = [
   {
-    slug: 'avida-settings-nuvali', title: 'Avida Settings Nuvali', location: 'Nuvali', status: 'Residential design and build', category: 'build',
+    slug: 'avida-settings-nuvali', title: 'Avida Settings Nuvali', location: 'Nuvali, Laguna', status: 'Completed residential design and build', category: 'build',
     description: 'Prime Stallion designed and built this home at Avida Settings Nuvali. The project photos show early groundworks and the finished front façade.',
     scope: ['Residential design', 'Ground-up home construction'],
     photos: [

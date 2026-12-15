@@ -60,6 +60,12 @@
 .review-extra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .review-extra-grid .project-image { aspect-ratio: 1 }
 .review-extra-grid figcaption { font-size: .78rem; padding-top: 4px }
+.profile-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;list-style:none;margin:0;padding:0}
+.profile-list li,.profile-capabilities>div,.profile-status{min-width:0;border-top:1px solid #baac8d;padding:16px 0;overflow-wrap:anywhere}
+.profile-list h3,.profile-status h3{font-size:1.18rem;letter-spacing:-.02em}.profile-list p,.profile-status p,.profile-note{color:#514b40;margin-top:6px}.profile-note{margin-bottom:18px}
+.profile-capabilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}.profile-capabilities ul{padding-inline-start:20px;margin-bottom:0}.profile-capabilities li{padding:2px 0}
+@media(max-width:850px){.profile-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.profile-list,.profile-capabilities{grid-template-columns:1fr}}
 /* Photo-led cards apply to the homepage only. */
 .service-card-preview{padding:0;display:flex;flex-direction:column;min-width:0}
 .service-visual{position:relative;aspect-ratio:16/9;background:#151611;border-bottom:1px solid #494031;overflow:hidden}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Eyebrow, ProjectCta, ProjectGrid, ServiceCard } from '@/components/Sections';
 import { photoPath, projects } from '@/content/projects';
 import { company, services, siteOrigin } from '@/content/site';
+import { teamRoots } from '@/content/profile';
 
 export const metadata = { alternates: { canonical: siteOrigin ? '/' : undefined } };
 
@@ -15,9 +16,9 @@ export default function Home() {
       </div>
       <div className="wrap hero-inner">
         <div className="hero-copy">
-          <Eyebrow>Residential construction & renovation</Eyebrow>
+          <Eyebrow>Construction, renovation & development</Eyebrow>
           <h1 id="hero-title">Building Strength. <span>Creating Legacy.</span></h1>
-          <p className="lead">Planning a new home or a major renovation in Cavite? See what we worked on, then tell us what you’re planning.</p>
+          <p className="lead">From new homes and renovations to civil works and landscaping, see what we do and tell us what you’re planning.</p>
           <div className="actions"><Link className="button primary" href="/contact">Discuss Your Project <span aria-hidden="true">↗</span></Link><Link className="button outline" href="/projects">View Our Work</Link></div>
         </div>
         <div className="hero-credit">
@@ -30,7 +31,7 @@ export default function Home() {
     <section className="section light"><div className="wrap"><div className="section-heading"><div><Eyebrow>See how we build</Eyebrow><h2>Selected projects.</h2></div><Link className="text-link" href="/projects">All Projects <span aria-hidden="true">↗</span></Link></div><ProjectGrid limit={3} />
       {process.env.LOCAL_PROJECT_REVIEW === 'true' && !process.env.VERCEL && <Link className="text-link home-review-link" href="/projects#project-review">Preview more projects from Materials for Posting <span aria-hidden="true">↗</span></Link>}
     </div></section>
-    <section className="section wrap about-strip"><div><Eyebrow>Company profile</Eyebrow><h2>About Prime Stallion.</h2></div><div><p>{company.name} works with clients planning new homes, renovations, and site development. Our project profiles show the work we handled so you can see what’s relevant to your own plans.</p><Link className="text-link" href="/about">About the Company <span aria-hidden="true">↗</span></Link></div></section>
+    <section className="section wrap about-strip"><div><Eyebrow>Company profile</Eyebrow><h2>About Prime Stallion.</h2></div><div><p>{company.name} works across design-build, renovations, civil works, and landscaping. {teamRoots}</p><Link className="text-link" href="/about">About the Company <span aria-hidden="true">↗</span></Link></div></section>
     <ProjectCta />
   </div>;
 }
