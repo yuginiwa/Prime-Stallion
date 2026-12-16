@@ -14,6 +14,7 @@ type SearchParams = Promise<{
   project?: string;
   status?: string;
   account?: string;
+  txn?: string;
 }>;
 
 export default async function TransactionsPage({
@@ -40,12 +41,14 @@ export default async function TransactionsPage({
       projectAccounts={data.projectAccounts}
       openItems={openItems}
       transactions={data.transactions}
+      documents={data.documents}
       drafts={data.drafts}
       todayIso={data.todayIso}
       initialNewOpen={params.new === '1'}
       initialProjectId={params.project ?? ''}
       initialStatus={params.status ?? ''}
       initialAccountId={params.account ?? ''}
+      initialTxnQuery={params.txn ?? ''}
     />
   );
 }

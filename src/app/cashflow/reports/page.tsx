@@ -13,10 +13,16 @@ export default async function ReportsPage() {
 
   return (
     <ReportsClient
+      role={session.profile.role}
+      canExportPacks={
+        session.profile.role === 'admin' || Boolean(session.profile.can_export_doc_packs)
+      }
       accounts={data.accounts}
       projects={data.projects}
       categories={data.categories}
       transactions={data.transactions}
+      documents={data.documents}
+      proofExceptions={data.proofExceptions}
       todayIso={data.todayIso}
       preparedBy={session.profile.full_name}
     />

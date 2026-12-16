@@ -13,14 +13,22 @@ import type {
   UserProfile,
   WalletRequestRow,
 } from '@/domain/cashflow';
+import type {
+  DocStorageProvider,
+  TransactionDocumentRow,
+  TransactionProofExceptionRow,
+} from '@/domain/cashflow-documents';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { requireCashflowSession } from './auth';
+import { getActiveStorageProvider } from './storage';
 
 export type CashflowDataset = {
   accounts: AccountRow[];
   projects: ProjectRow[];
   categories: CategoryRow[];
   transactions: TransactionRow[];
+  documents: TransactionDocumentRow[];
+  proofExceptions: TransactionProofExceptionRow[];
   projectAccounts: ProjectAccountRow[];
   walletRequests: WalletRequestRow[];
   drafts: TransactionDraftRow[];
@@ -29,6 +37,8 @@ export type CashflowDataset = {
   changeOrders: ChangeOrderRow[];
   todayIso: string;
   v2SchemaReady: boolean;
+  documentsSchemaReady: boolean;
+  activeStorageProvider: DocStorageProvider;
 };
 
 export function getManilaTodayIso(): string {
@@ -52,6 +62,8 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     projects: [],
     categories: [],
     transactions: [],
+    documents: [],
+    proofExceptions: [],
     projectAccounts: [],
     walletRequests: [],
     drafts: [],
@@ -60,15 +72,19 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     changeOrders: [],
     todayIso: getManilaTodayIso(),
     v2SchemaReady: false,
+    documentsSchemaReady: false,
+    activeStorageProvider: getActiveStorageProvider(),
   };
   if (!supabase) return empty;
 
-  // Query core v1+v2 tables in parallel; fall back cleanly if 002_cashflow_v2_workflows.sql isn't applied yet
+  // Query core v1+v2+documents tables in parallel; fall back cleanly if migrations 002/008 aren't applied yet
   const [
     accountsV2Res,
     projectsRes,
     categoriesRes,
     txnsV2Res,
+    docsRes,
+    excRes,
     projectAccountsRes,
     walletRequestsRes,
     draftsRes,
@@ -99,11 +115,19 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     supabase
       .from('transactions')
       .select(
-        'id, txn_date, due_date, expected_date, cleared_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, submission_key, replaces_transaction_id, is_capital_or_financing, created_by, voided_by, voided_at, created_at',
+        'id, entry_ref, txn_date, due_date, expected_date, cleared_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, submission_key, replaces_transaction_id, is_capital_or_financing, created_by, voided_by, voided_at, created_at',
       )
       .order('txn_date', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(2000),
+    supabase
+      .from('transaction_documents')
+      .select('*')
+      .order('sequence_no', { ascending: true })
+      .limit(5000),
+    supabase
+      .from('transaction_proof_exceptions')
+      .select('*'),
     supabase
       .from('project_accounts')
       .select('id, project_id, account_id, is_default_collection, is_default_expense'),
@@ -140,7 +164,6 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
   let accounts: AccountRow[] = (accountsV2Res.data ?? []) as AccountRow[];
   let projects: ProjectRow[] = (projectsRes.data ?? []) as ProjectRow[];
   let transactions: TransactionRow[] = (txnsV2Res.data ?? []) as TransactionRow[];
-  const v2SchemaReady = !accountsV2Res.error && !txnsV2Res.error && !openItemsRes.error;
 
   if (accountsV2Res.error) {
     const fallbackAcc = await supabase
@@ -163,16 +186,31 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
   }
 
   if (txnsV2Res.error) {
-    const fallbackTxn = await supabase
+    // Try v2 without entry_ref first, then v1
+    const fallbackV2 = await supabase
       .from('transactions')
       .select(
-        'id, txn_date, due_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, created_by, voided_by, voided_at, created_at',
+        'id, txn_date, due_date, expected_date, cleared_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, submission_key, replaces_transaction_id, is_capital_or_financing, created_by, voided_by, voided_at, created_at',
       )
       .order('txn_date', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(2000);
-    transactions = (fallbackTxn.data ?? []) as TransactionRow[];
+    if (!fallbackV2.error) {
+      transactions = (fallbackV2.data ?? []) as TransactionRow[];
+    } else {
+      const fallbackTxn = await supabase
+        .from('transactions')
+        .select(
+          'id, txn_date, due_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, created_by, voided_by, voided_at, created_at',
+        )
+        .order('txn_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      transactions = (fallbackTxn.data ?? []) as TransactionRow[];
+    }
   }
+
+  const documentsSchemaReady = !docsRes.error;
 
   return {
     accounts,
@@ -183,6 +221,8 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     })),
     categories: (categoriesRes.data ?? []) as CategoryRow[],
     transactions,
+    documents: documentsSchemaReady ? ((docsRes.data ?? []) as TransactionDocumentRow[]) : [],
+    proofExceptions: !excRes.error ? ((excRes.data ?? []) as TransactionProofExceptionRow[]) : [],
     projectAccounts: (projectAccountsRes.data ?? []) as ProjectAccountRow[],
     walletRequests: (walletRequestsRes.data ?? []) as WalletRequestRow[],
     drafts: (draftsRes.data ?? []) as TransactionDraftRow[],
@@ -190,7 +230,9 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     settlements: (settlementsRes.data ?? []) as ItemSettlementRow[],
     changeOrders: (changeOrdersRes.data ?? []) as ChangeOrderRow[],
     todayIso: getManilaTodayIso(),
-    v2SchemaReady,
+    v2SchemaReady: !accountsV2Res.error && !openItemsRes.error,
+    documentsSchemaReady,
+    activeStorageProvider: getActiveStorageProvider(),
   };
 }
 

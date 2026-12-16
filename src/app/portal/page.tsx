@@ -24,9 +24,12 @@ export default async function InternalToolsHubPage() {
   let activePmSitesCount = 0;
   let pmPendingReportsCount = 0;
   let pmReady = false;
+  let totalQtySetsCount = 0;
+  let reviewQtySetsCount = 0;
+  let qtyReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes] = await Promise.all([
+    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes] = await Promise.all([
       supabase
         .from('cf_projects')
         .select('id, status, is_archived')
@@ -48,6 +51,10 @@ export default async function InternalToolsHubPage() {
         .from('pm_report_lines')
         .select('id')
         .eq('status', 'pending_review'),
+      supabase
+        .from('qty_sets')
+        .select('id, latest_status')
+        .eq('is_archived', false),
     ]);
 
     if (!projRes.error && projRes.data) {
@@ -76,6 +83,13 @@ export default async function InternalToolsHubPage() {
       pmReady = true;
       activePmSitesCount = pmRes.data.length;
       pmPendingReportsCount = pmRepRes.data?.length ?? 0;
+    }
+    if (!qtyRes.error && qtyRes.data) {
+      qtyReady = true;
+      totalQtySetsCount = qtyRes.data.length;
+      reviewQtySetsCount = qtyRes.data.filter(
+        (q) => q.latest_status === 'in_review',
+      ).length;
     }
   }
 
@@ -257,6 +271,42 @@ export default async function InternalToolsHubPage() {
                 </span>
               </div>
             </Link>
+
+            <Link href="/quantities" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>BOQ &amp; BOM Generator</h2>
+                  <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
+                    Takeoff &amp; Procurement
+                  </span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Turn checked room &amp; drawing measurements into internal cost BOQs, client-safe
+                  BOQs, consolidated material pack BOMs, supply-netted purchase requests, and R01/R02
+                  revision diffs.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {qtyReady ? (
+                    <>
+                      <span>
+                        Quantity packages: <strong>{totalQtySetsCount}</strong>
+                      </span>
+                      <span>
+                        Awaiting review: <strong>{reviewQtySetsCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>BOQ &amp; BOM studio ready · Run migration 007 to persist takeoffs</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open BOQ &amp; BOM</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
           </div>
         </section>
 
@@ -303,6 +353,19 @@ export default async function InternalToolsHubPage() {
             )}
 
             {isAdmin && (
+              <Link href="/quantities/library" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>BOQ &amp; BOM Rate Library</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Manage approved material specifications, pack sizes, waste factors, supplier
+                  quotes with expiry dates, and trade templates.
+                </p>
+              </Link>
+            )}
+
+            {isAdmin && (
               <Link href="/cashflow/admin" className={styles.utilityCard}>
                 <h3 className={styles.utilityTitle}>
                   <span>Team Access &amp; Audit Trail</span>
@@ -334,12 +397,12 @@ export default async function InternalToolsHubPage() {
             </article>
             <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
               <h3 className={styles.utilityTitle}>
-                <span>BOQ &amp; BOM Variance</span>
-                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 3</span>
+                <span>Calibrated PDF Takeoff</span>
+                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 5</span>
               </h3>
               <p className={styles.utilityDesc}>
-                Compare preliminary estimates and client quotations against engineering quantity
-                takeoffs and live vendor prices.
+                Calibrate architectural PDF plans on-screen with dual-reference scale checks to
+                suggest room dimensions directly into BOQ &amp; BOM.
               </p>
             </article>
           </div>

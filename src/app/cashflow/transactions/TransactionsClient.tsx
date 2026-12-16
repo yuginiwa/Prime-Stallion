@@ -15,10 +15,15 @@ import {
   type UserRole,
 } from '@/domain/cashflow';
 import {
+  formatEntryRef,
+  type TransactionDocumentRow,
+} from '@/domain/cashflow-documents';
+import {
   markTransactionClearedAction,
   voidTransactionAction,
   type ActionResult,
 } from '../actions';
+import { AttachDocumentsModal } from '../AttachDocumentsModal';
 import { RecordEntryDrawer } from '../RecordEntryDrawer';
 import styles from '../cashflow.module.css';
 
@@ -33,12 +38,14 @@ export function TransactionsClient({
   projectAccounts,
   openItems,
   transactions,
+  documents = [],
   drafts,
   todayIso,
   initialNewOpen,
   initialProjectId,
   initialStatus,
   initialAccountId,
+  initialTxnQuery = '',
 }: {
   role: UserRole;
   currentUserId: string;
@@ -48,24 +55,27 @@ export function TransactionsClient({
   projectAccounts: ProjectAccountRow[];
   openItems: OpenItemSummary[];
   transactions: TransactionRow[];
+  documents?: TransactionDocumentRow[];
   drafts: TransactionDraftRow[];
   todayIso: string;
   initialNewOpen: boolean;
   initialProjectId: string;
   initialStatus: string;
   initialAccountId: string;
+  initialTxnQuery?: string;
 }) {
   const canWrite = role === 'admin' || role === 'encoder';
   const isAdmin = role === 'admin';
 
   const [drawerOpen, setDrawerOpen] = useState(initialNewOpen && canWrite);
+  const [attachTarget, setAttachTarget] = useState<TransactionRow | null>(null);
   const [clearTarget, setClearTarget] = useState<TransactionRow | null>(null);
   const [clearDate, setClearDate] = useState<string>(todayIso);
   const [voidTarget, setVoidTarget] = useState<TransactionRow | null>(null);
   const [clearFeedback, setClearFeedback] = useState<ActionResult | null>(null);
   const [isClearing, startClear] = useTransition();
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialTxnQuery);
   const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState(initialStatus || 'all');
   const [filterProject, setFilterProject] = useState(initialProjectId || 'all');
@@ -79,6 +89,16 @@ export function TransactionsClient({
   const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const docsByTxn = useMemo(() => {
+    const map = new Map<string, TransactionDocumentRow[]>();
+    for (const d of documents) {
+      if (d.review_status === 'superseded') continue;
+      const arr = map.get(d.transaction_id) ?? [];
+      arr.push(d);
+      map.set(d.transaction_id, arr);
+    }
+    return map;
+  }, [documents]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -96,7 +116,16 @@ export function TransactionsClient({
       if (!q) return true;
       const projName = t.project_id ? projectMap.get(t.project_id)?.name ?? '' : '';
       const catName = t.category_id ? categoryMap.get(t.category_id)?.name ?? '' : '';
-      return [t.description, t.counterparty, t.reference_no, projName, catName, t.txn_date]
+      return [
+        t.id,
+        formatEntryRef(t.entry_ref, t.id),
+        t.description,
+        t.counterparty,
+        t.reference_no,
+        projName,
+        catName,
+        t.txn_date,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -341,16 +370,33 @@ export function TransactionsClient({
                       </td>
                       <td>
                         <div className={styles.filters}>
-                          {t.receipt_path && (
-                            <a
-                              href={`/api/cashflow/receipts/${t.id}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className={`${styles.btnOutline} ${styles.btnSmall}`}
-                            >
-                              Receipt ↗
-                            </a>
-                          )}
+                          {(() => {
+                            const txnDocs = docsByTxn.get(t.id) ?? [];
+                            const totalDocs =
+                              txnDocs.length > 0 ? txnDocs.length : t.receipt_path ? 1 : 0;
+                            if (canWrite) {
+                              return (
+                                <button
+                                  type="button"
+                                  className={`${styles.btnOutline} ${styles.btnSmall}`}
+                                  onClick={() => setAttachTarget(t)}
+                                >
+                                  {totalDocs > 0 ? `Documents (${totalDocs})` : '+ Add proof'}
+                                </button>
+                              );
+                            }
+                            if (totalDocs > 0) {
+                              return (
+                                <a
+                                  href={`/cashflow/receipts?q=${encodeURIComponent(formatEntryRef(t.entry_ref, t.id))}`}
+                                  className={`${styles.btnOutline} ${styles.btnSmall}`}
+                                >
+                                  Documents ({totalDocs})
+                                </a>
+                              );
+                            }
+                            return null;
+                          })()}
                           {canClearThis && (
                             <button
                               type="button"
@@ -383,6 +429,27 @@ export function TransactionsClient({
           </table>
         </div>
       </section>
+
+      {attachTarget && (
+        <AttachDocumentsModal
+          open={Boolean(attachTarget)}
+          onClose={() => setAttachTarget(null)}
+          transaction={attachTarget}
+          projectName={
+            attachTarget.project_id
+              ? projectMap.get(attachTarget.project_id)?.name ?? 'Project'
+              : 'Company Transfer / General'
+          }
+          projectCode={
+            attachTarget.project_id ? projectMap.get(attachTarget.project_id)?.code ?? null : null
+          }
+          accountName={accountMap.get(attachTarget.account_id)?.name ?? 'Account'}
+          categoryName={
+            attachTarget.category_id ? categoryMap.get(attachTarget.category_id)?.name ?? '' : ''
+          }
+          existingDocs={documents.filter((d) => d.transaction_id === attachTarget.id)}
+        />
+      )}
 
       {drawerOpen && canWrite && (
         <RecordEntryDrawer

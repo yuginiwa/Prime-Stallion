@@ -38,7 +38,9 @@ function isInternalPortalRoute(pathname: string) {
     pathname === '/quotations' ||
     pathname.startsWith('/quotations/') ||
     pathname === '/pm' ||
-    pathname.startsWith('/pm/')
+    pathname.startsWith('/pm/') ||
+    pathname === '/quantities' ||
+    pathname.startsWith('/quantities/')
   );
 }
 

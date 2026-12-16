@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import {
   PAYMENT_METHOD_LABELS,
@@ -19,12 +20,30 @@ import {
   type TxnType,
 } from '@/domain/cashflow';
 import {
+  DOC_TYPE_LABELS,
+  buildAutomaticDocumentFilename,
+  suggestDocTypeForMethod,
+  validateDocumentUploadBytes,
+  type CashflowDocType,
+} from '@/domain/cashflow-documents';
+import {
   createTransactionAction,
   deleteTransactionDraftAction,
   saveTransactionDraftAction,
   type ActionResult,
 } from './actions';
 import styles from './cashflow.module.css';
+import docStyles from './documents.module.css';
+
+type DrawerStagedDoc = {
+  localId: string;
+  submissionKey: string;
+  file: File;
+  docType: CashflowDocType;
+  docReference: string;
+  status: 'ready' | 'uploading' | 'saved' | 'error';
+  errorMessage?: string;
+};
 
 export type EntryDrawerPreset = {
   txnType?: TxnType;
@@ -62,6 +81,7 @@ export function RecordEntryDrawer({
   todayIso: string;
   preset?: EntryDrawerPreset;
 }) {
+  const router = useRouter();
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts]);
   const selectableProjects = useMemo(
     () => projects.filter((p) => !p.is_archived || p.id === preset?.projectId),
@@ -124,9 +144,13 @@ export function RecordEntryDrawer({
 
   const [showReceiptField, setShowReceiptField] = useState(false);
   const [showExtraFields, setShowExtraFields] = useState(Boolean(initialOpenItem));
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [stagedDocs, setStagedDocs] = useState<DrawerStagedDoc[]>([]);
+  const [stagedFileError, setStagedFileError] = useState('');
+  const [savedTxnForRetry, setSavedTxnForRetry] = useState<{ id: string; ref: string } | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
@@ -227,8 +251,139 @@ export function RecordEntryDrawer({
     setStep(2);
   }
 
+  function stageSelectedFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setStagedFileError('');
+    const errs: string[] = [];
+    const added: DrawerStagedDoc[] = [];
+    const suggested = suggestDocTypeForMethod(paymentMethod, txnType);
+
+    for (const file of Array.from(list)) {
+      const check = validateDocumentUploadBytes({ contentType: file.type, byteSize: file.size });
+      if (!check.ok) {
+        errs.push(`${file.name}: ${check.error}`);
+        continue;
+      }
+      added.push({
+        localId: crypto.randomUUID(),
+        submissionKey: crypto.randomUUID(),
+        file,
+        docType: suggested,
+        docReference: referenceNo,
+        status: 'ready',
+      });
+    }
+    if (errs.length > 0) setStagedFileError(errs.join(' '));
+    if (added.length > 0) setStagedDocs((prev) => [...prev, ...added]);
+  }
+
+  async function uploadStagedDocsForTxn(
+    txnId: string,
+    txnRef: string,
+    docsToUpload: DrawerStagedDoc[],
+  ): Promise<{ savedCount: number; failedCount: number }> {
+    let savedCount = 0;
+    let failedCount = 0;
+
+    for (const item of docsToUpload) {
+      if (item.status === 'saved') {
+        savedCount += 1;
+        continue;
+      }
+      setStagedDocs((prev) =>
+        prev.map((row) =>
+          row.localId === item.localId
+            ? { ...row, status: 'uploading', errorMessage: undefined }
+            : row,
+        ),
+      );
+      const fd = new FormData();
+      fd.set('file', item.file);
+      fd.set('doc_type', item.docType);
+      fd.set('doc_reference', item.docReference);
+      fd.set('doc_date', txnDate);
+      fd.set('submission_key', item.submissionKey);
+
+      try {
+        const res = await fetch(`/api/cashflow/transactions/${txnId}/documents`, {
+          method: 'POST',
+          body: fd,
+        });
+        const json = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !json.ok) {
+          failedCount += 1;
+          setStagedDocs((prev) =>
+            prev.map((row) =>
+              row.localId === item.localId
+                ? { ...row, status: 'error', errorMessage: json.error ?? 'Upload failed' }
+                : row,
+            ),
+          );
+        } else {
+          savedCount += 1;
+          setStagedDocs((prev) =>
+            prev.map((row) =>
+              row.localId === item.localId ? { ...row, status: 'saved' } : row,
+            ),
+          );
+        }
+      } catch {
+        failedCount += 1;
+        setStagedDocs((prev) =>
+          prev.map((row) =>
+            row.localId === item.localId
+              ? { ...row, status: 'error', errorMessage: 'Network error — retry this file.' }
+              : row,
+          ),
+        );
+      }
+    }
+
+    if (failedCount > 0) {
+      setSavedTxnForRetry({ id: txnId, ref: txnRef });
+      setResult({
+        ok: false,
+        createdId: txnId,
+        reference: txnRef,
+        message: `Payment saved (${txnRef}) · ${savedCount} of ${docsToUpload.length} documents attached · Click "Retry failed uploads" below without reposting the payment.`,
+      });
+    } else {
+      setSavedTxnForRetry(null);
+      setResult({
+        ok: true,
+        createdId: txnId,
+        reference: txnRef,
+        message: `Saved · ${txnRef} · ${savedCount} document${savedCount === 1 ? '' : 's'} attached.`,
+      });
+    }
+    router.refresh();
+    return { savedCount, failedCount };
+  }
+
   function submitEntry(addAnother: boolean) {
     setResult(null);
+    // D06: If payment already saved and only failed uploads remain, retry uploads ONLY on that saved transaction!
+    if (savedTxnForRetry) {
+      startTransition(async () => {
+        const out = await uploadStagedDocsForTxn(
+          savedTxnForRetry.id,
+          savedTxnForRetry.ref,
+          stagedDocs,
+        );
+        if (out.failedCount === 0 && addAnother) {
+          setAmount('');
+          setReferenceNo('');
+          setDescription('');
+          setOpenItemId('');
+          setStagedDocs([]);
+          setDraftId('');
+          setSubmissionKey(crypto.randomUUID());
+          setStep(2);
+        }
+      });
+      return;
+    }
+
     if (parsedCents === null) {
       setResult({ ok: false, message: 'Enter a valid positive PHP amount.' });
       setStep(2);
@@ -261,19 +416,30 @@ export function RecordEntryDrawer({
     fd.set('description', effectiveDesc);
     fd.set('submission_key', submissionKey);
     if (draftId) fd.set('draft_id', draftId);
-    if (receiptFile) fd.set('receipt', receiptFile);
 
     startTransition(async () => {
       const res = await createTransactionAction({ ok: false, message: '' }, fd);
-      setResult(res);
-      if (res.ok && addAnother) {
-        // Retain project and wallet; clear amount, ref, receipt, and issue a fresh submission key
+      if (!res.ok || !res.createdId) {
+        setResult(res);
+        return;
+      }
+
+      const txnRef = res.reference || res.createdId.slice(0, 8).toUpperCase();
+      if (stagedDocs.length > 0) {
+        const out = await uploadStagedDocsForTxn(res.createdId, txnRef, stagedDocs);
+        if (out.failedCount > 0) return;
+      } else {
+        setResult(res);
+      }
+
+      if (addAnother) {
+        // Retain project and wallet; clear amount, ref, staged docs, and issue a fresh submission key
         setAmount('');
         setReferenceNo('');
         setDescription('');
         setOpenItemId('');
-        setReceiptFile(null);
-        if (fileInputRef.current) fileInputRef.current.value = '';
+        setStagedDocs([]);
+        setSavedTxnForRetry(null);
         setDraftId('');
         setSubmissionKey(crypto.randomUUID());
         setStep(2);
@@ -639,19 +805,153 @@ export function RecordEntryDrawer({
                 style={{ textAlign: 'left', fontWeight: 700, fontSize: '0.88rem', color: '#111210' }}
                 onClick={() => setShowReceiptField((v) => !v)}
               >
-                {showReceiptField ? '− Hide receipt attachment' : '+ Attach receipt'}
-                {receiptFile ? ` (${receiptFile.name})` : ''}
+                {showReceiptField ? '− Hide supporting documents' : '+ Attach documents'}
+                {stagedDocs.length > 0
+                  ? ` (${stagedDocs.length} file${stagedDocs.length === 1 ? '' : 's'})`
+                  : ''}
               </button>
               {showReceiptField && (
-                <label className={styles.field}>
-                  Receipt photo or PDF (private, max 5 MB)
+                <div style={{ display: 'grid', gap: '10px', padding: '12px', borderRadius: '10px', background: '#faf9f5', border: '1px solid #e2e0d7' }}>
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                    onChange={(ev) => {
+                      stageSelectedFiles(ev.target.files);
+                      ev.target.value = '';
+                    }}
+                  />
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    hidden
+                    onChange={(ev) => {
+                      stageSelectedFiles(ev.target.files);
+                      ev.target.value = '';
+                    }}
+                  />
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                    multiple
+                    hidden
+                    onChange={(ev) => {
+                      stageSelectedFiles(ev.target.files);
+                      ev.target.value = '';
+                    }}
                   />
-                </label>
+                  <div className={docStyles.captureRow}>
+                    <button
+                      type="button"
+                      className={docStyles.captureBtn}
+                      onClick={() => cameraInputRef.current?.click()}
+                    >
+                      Take photo
+                    </button>
+                    <button
+                      type="button"
+                      className={docStyles.captureBtn}
+                      onClick={() => photoInputRef.current?.click()}
+                    >
+                      Choose photos
+                    </button>
+                    <button
+                      type="button"
+                      className={docStyles.captureBtn}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Choose files
+                    </button>
+                  </div>
+                  <span className={styles.kpiHint}>
+                    JPG, PNG, WebP or PDF · Up to 5 MB per file · Attach multiple files cleanly
+                  </span>
+                  {stagedFileError && (
+                    <div className={styles.statusErr} role="alert">
+                      {stagedFileError}
+                    </div>
+                  )}
+                  {stagedDocs.map((item, idx) => (
+                    <div key={item.localId} className={docStyles.stagedItem}>
+                      <div className={docStyles.stagedTop}>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ fontSize: '0.84rem' }}>{item.file.name}</strong>
+                          <div className={styles.kpiHint}>
+                            {Math.max(1, Math.round(item.file.size / 1024))} KB · {item.status}
+                          </div>
+                        </div>
+                        {item.status !== 'saved' && (
+                          <button
+                            type="button"
+                            style={{ color: '#b42318', fontWeight: 700, fontSize: '0.78rem' }}
+                            onClick={() =>
+                              setStagedDocs((prev) =>
+                                prev.filter((row) => row.localId !== item.localId),
+                              )
+                            }
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className={styles.fieldGrid}>
+                        <label className={styles.field}>
+                          Document type
+                          <select
+                            value={item.docType}
+                            onChange={(ev) => {
+                              const val = ev.target.value as CashflowDocType;
+                              setStagedDocs((prev) =>
+                                prev.map((row) =>
+                                  row.localId === item.localId ? { ...row, docType: val } : row,
+                                ),
+                              );
+                            }}
+                          >
+                            {(Object.keys(DOC_TYPE_LABELS) as CashflowDocType[]).map((dt) => (
+                              <option key={dt} value={dt}>
+                                {DOC_TYPE_LABELS[dt]}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className={styles.field}>
+                          Doc ref (Optional)
+                          <input
+                            value={item.docReference}
+                            onChange={(ev) => {
+                              const val = ev.target.value;
+                              setStagedDocs((prev) =>
+                                prev.map((row) =>
+                                  row.localId === item.localId ? { ...row, docReference: val } : row,
+                                ),
+                              );
+                            }}
+                            placeholder="OR-2481 / BNK-5082"
+                          />
+                        </label>
+                      </div>
+                      <div className={docStyles.autoNameBox}>
+                        <span className={docStyles.autoNameLabel}>Proposed automatic filename</span>
+                        <span className={docStyles.autoNameVal}>
+                          {buildAutomaticDocumentFilename({
+                            txnDateIso: txnDate,
+                            projectCode: txnType === 'transfer' ? null : selectedProject?.code,
+                            entryRef: 'TX-NEW',
+                            docType: item.docType,
+                            sequenceNo: idx + 1,
+                            contentType: item.file.type,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
 
               <button
@@ -800,8 +1100,12 @@ export function RecordEntryDrawer({
                 <strong>{status === 'cleared' ? txnDate : dueDate}</strong>
               </div>
               <div className={styles.breakdownRow}>
-                <span className={styles.kpiHint}>Receipt</span>
-                <strong>{receiptFile ? receiptFile.name : 'Not attached'}</strong>
+                <span className={styles.kpiHint}>Supporting documents</span>
+                <strong>
+                  {stagedDocs.length > 0
+                    ? `${stagedDocs.length} file${stagedDocs.length === 1 ? '' : 's'} staged`
+                    : 'None (can add proof later)'}
+                </strong>
               </div>
             </div>
 
@@ -844,7 +1148,9 @@ export function RecordEntryDrawer({
               >
                 {isPending
                   ? 'Saving…'
-                  : `Save ${txnType === 'outflow' ? 'expense' : txnType === 'inflow' ? 'collection' : 'transfer'}`}
+                  : savedTxnForRetry
+                    ? 'Retry failed uploads'
+                    : `Save ${txnType === 'outflow' ? 'expense' : txnType === 'inflow' ? 'collection' : 'transfer'}`}
               </button>
               <button
                 type="button"

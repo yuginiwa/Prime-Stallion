@@ -8,8 +8,9 @@ import styles from './cashflow.module.css';
 
 const baseNav = [
   { href: '/cashflow', label: 'Overview' },
-  { href: '/cashflow/projects', label: 'Projects' },
   { href: '/cashflow/transactions', label: 'Transactions' },
+  { href: '/cashflow/receipts', label: 'Receipts' },
+  { href: '/cashflow/projects', label: 'Projects' },
   { href: '/cashflow/accounts', label: 'Accounts' },
   { href: '/cashflow/reports', label: 'Reports' },
   { href: '/cashflow/security', label: 'Security' },

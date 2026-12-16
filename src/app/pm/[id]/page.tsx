@@ -170,6 +170,9 @@ export default async function PmProjectOverviewPage({ params }: Props) {
             <Link href={`/pm/${detail.pm.id}/turnover`} className={styles.btnOutline}>
               Turnover Punch List
             </Link>
+            <Link href={`/quantities?project=${detail.cf.id}`} className={styles.btnOutline}>
+              BOQ &amp; BOM ›
+            </Link>
           </div>
         </section>
       </div>

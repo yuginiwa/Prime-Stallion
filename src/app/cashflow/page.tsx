@@ -45,6 +45,8 @@ export default async function CashflowOverviewPage() {
       projectAccounts={data.projectAccounts}
       openItems={openItemSummaries}
       transactions={data.transactions}
+      documents={data.documents}
+      proofExceptions={data.proofExceptions}
       drafts={data.drafts}
       forecast7={metrics.forecast7}
       forecast30={metrics.forecast30}

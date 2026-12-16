@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   COST_GROUP_LABELS,
@@ -10,22 +11,36 @@ import {
   type CostGroup,
   type ProjectRow,
   type TransactionRow,
+  type UserRole,
 } from '@/domain/cashflow';
+import {
+  classifyTransactionProofState,
+  type TransactionDocumentRow,
+  type TransactionProofExceptionRow,
+} from '@/domain/cashflow-documents';
 import { company } from '@/content/site';
 import styles from '../cashflow.module.css';
 
 export function ReportsClient({
+  role = 'viewer',
+  canExportPacks = false,
   accounts,
   projects,
   categories,
   transactions,
+  documents = [],
+  proofExceptions = [],
   todayIso,
   preparedBy,
 }: {
+  role?: UserRole;
+  canExportPacks?: boolean;
   accounts: AccountRow[];
   projects: ProjectRow[];
   categories: CategoryRow[];
   transactions: TransactionRow[];
+  documents?: TransactionDocumentRow[];
+  proofExceptions?: TransactionProofExceptionRow[];
   todayIso: string;
   preparedBy: string;
 }) {
@@ -320,6 +335,54 @@ export function ReportsClient({
           </div>
         </section>
       )}
+
+      {/* Monthly Accounting Document Pack & Missing Proof Summary (D13, D16) */}
+      <section className={`${styles.panel} ${styles.noPrint}`}>
+        <div className={styles.panelHead}>
+          <div>
+            <h2>Monthly Accounting Pack &amp; Missing Proof</h2>
+            <p className={styles.kpiHint}>
+              Download a private ZIP grouped by project &amp; month with automatically named
+              originals, <code>transactions.csv</code> (1 row per payment, never triple-counted),{' '}
+              <code>documents.csv</code>, and <code>missing_proof.csv</code>.
+            </p>
+          </div>
+          <div className={styles.filters}>
+            <Link
+              href={`/cashflow/receipts?queue=missing_proof&month=${encodeURIComponent(fromDate.slice(0, 7))}&project=${encodeURIComponent(projectId)}`}
+              className={styles.btnOutline}
+            >
+              Inspect missing proof (
+              {(() => {
+                const excMap = new Map(proofExceptions.map((e) => [e.transaction_id, e]));
+                const docsByTxn = new Map<string, TransactionDocumentRow[]>();
+                for (const d of documents) {
+                  const arr = docsByTxn.get(d.transaction_id) ?? [];
+                  arr.push(d);
+                  docsByTxn.set(d.transaction_id, arr);
+                }
+                return scoped.filter(
+                  (t) =>
+                    classifyTransactionProofState({
+                      transaction: t,
+                      documents: docsByTxn.get(t.id) ?? [],
+                      exception: excMap.get(t.id) ?? null,
+                    }) === 'missing_proof',
+                ).length;
+              })()}
+              )
+            </Link>
+            {(canExportPacks || role === 'admin') && (
+              <a
+                href={`/api/cashflow/document-exports?month=${encodeURIComponent(fromDate.slice(0, 7))}&projectId=${encodeURIComponent(projectId)}`}
+                className={styles.btnPrimary}
+              >
+                Export {fromDate.slice(0, 7)} ZIP Pack
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
     </>
   );
 }

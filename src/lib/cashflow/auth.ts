@@ -29,13 +29,29 @@ export const getCashflowSession = cache(async (): Promise<CashflowSession | null
 
   if (userError || !user) return null;
 
-  const { data: profile, error: profileError } = await supabase
+  let profile: UserProfile | null = null;
+  const v2Res = await supabase
     .from('user_profiles')
-    .select('id, full_name, email, role, is_active, created_at')
+    .select(
+      'id, full_name, email, role, is_active, can_view_sensitive_docs, can_export_doc_packs, created_at',
+    )
     .eq('id', user.id)
     .maybeSingle<UserProfile>();
 
-  if (profileError || !profile || !profile.is_active) {
+  if (!v2Res.error && v2Res.data) {
+    profile = v2Res.data;
+  } else {
+    const v1Res = await supabase
+      .from('user_profiles')
+      .select('id, full_name, email, role, is_active, created_at')
+      .eq('id', user.id)
+      .maybeSingle<UserProfile>();
+    if (!v1Res.error && v1Res.data) {
+      profile = v1Res.data;
+    }
+  }
+
+  if (!profile || !profile.is_active) {
     return null;
   }
 

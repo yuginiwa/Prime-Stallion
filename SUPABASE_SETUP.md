@@ -27,6 +27,12 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 7. Then run [`supabase/migrations/006_project_management_schema.sql`](./supabase/migrations/006_project_management_schema.sql) in **SQL Editor**:
    - Creates the private **Project Management** tables (`pm_projects`, `pm_memberships`, `pm_tasks`, `pm_daily_reports`, `pm_report_lines`, `pm_issues`, `pm_materials`, `pm_drawings`, `pm_change_orders`, `pm_milestones`, `pm_punch_items`, `pm_client_updates`) linked 1:1 with `cf_projects` without duplicating or altering Cash Flow balances.
    - Adds the atomic `public.pm_verify_report_line` RPC (row-locked quantity verification with over-scope protection), site-level RLS via `public.pm_can_access_project`, and private `pm-files` storage bucket (5 MB limit; JPEG, PNG, WebP, PDF).
+8. Then run [`supabase/migrations/007_boq_bom_schema.sql`](./supabase/migrations/007_boq_bom_schema.sql) in **SQL Editor**:
+   - Creates the private **BOQ & BOM Generator** tables (`qty_materials_library`, `qty_work_templates`, `qty_sets`, `qty_revisions`, `qty_work_items`, `qty_measurements`, `qty_item_resources`, `qty_supply_snapshots`, `qty_material_requests`, `qty_files`, immutable `qty_audit_events`).
+   - Adds the atomic `public.qty_reserve_and_create_request` RPC (idempotent submission key + `FOR UPDATE` stock reservation guard with zero cash or site accomplishment posting), restricted-set RLS via `public.qty_can_access_set`, private `qty-files` storage bucket, and sample materials/trade templates matching the Silang Residence Floor Finishes pilot.
+9. Then run [`supabase/migrations/008_cashflow_documents_schema.sql`](./supabase/migrations/008_cashflow_documents_schema.sql) in **SQL Editor**:
+   - Adds permanent `TX-000001` entry references (`transactions.entry_ref`), multi-file `transaction_documents` (supporting **Cloudflare R2** + **Supabase legacy fallback**), `transaction_proof_exceptions`, and append-only `document_audit_events`.
+   - Adds fine-grained Viewer permissions (`can_view_sensitive_docs`, `can_export_doc_packs`) on `user_profiles`, atomic concurrent sequence & SHA-256 duplicate guard RPC `public.cf_register_transaction_document`, and idempotent legacy receipt backfill keeping existing stored files in place.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:
@@ -56,3 +62,19 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-or-publishable-key
 ```
 
 Add the exact same variables in **Vercel → Project Settings → Environment Variables** before deploying. Never commit `.env.local` or `SUPABASE_SERVICE_ROLE_KEY` to Git.
+
+## 5. Configure Private Cloudflare R2 Storage (Recommended for Cash Flow Receipts)
+Cash Flow Receipts automatically use **Cloudflare R2** (`10 GB` free storage, `1M` uploads / `10M` reads, `\$0` egress forever, 60-second presigned URLs) whenever the 4 variables below are set — and gracefully keep reading any legacy receipts stored in Supabase `cashflow-receipts` without moving files:
+
+1. In Cloudflare Dashboard → **R2 Object Storage**, create a **private** bucket (e.g., `prime-stallion-receipts`) in the **Asia-Pacific (`APAC`)** region. Leave Public Development URL and Custom Domain **disabled**.
+2. Go to **R2 → Manage R2 API Tokens → Create API Token**, grant **Object Read & Write** scoped ONLY to your `prime-stallion-receipts` bucket, and copy the Account ID, Access Key ID, and Secret Access Key.
+3. Add these server-only environment variables in `.env.local` and **Vercel → Project Settings → Environment Variables** (NEVER prefix with `NEXT_PUBLIC_`):
+
+```bash
+R2_ACCOUNT_ID=your-cloudflare-account-id
+R2_ACCESS_KEY_ID=your-r2-access-key-id
+R2_SECRET_ACCESS_KEY=your-r2-secret-access-key
+R2_BUCKET_NAME=prime-stallion-receipts
+```
+
+*(If these 4 variables are omitted, Cash Flow Receipts automatically fall back to your existing private Supabase `cashflow-receipts` bucket.)*

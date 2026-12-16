@@ -232,11 +232,22 @@ export async function createTransactionAction(
     await supabase.from('transaction_drafts').delete().eq('id', draftId).eq('created_by', session.userId);
   }
 
+  // Try reading permanent TX-XXXXXX entry_ref if migration 008 is active
+  let entryRef: string | null = null;
+  const refLookup = await supabase
+    .from('transactions')
+    .select('entry_ref')
+    .eq('id', inserted.id)
+    .maybeSingle<{ entry_ref?: string | null }>();
+  if (!refLookup.error && refLookup.data?.entry_ref) {
+    entryRef = refLookup.data.entry_ref;
+  }
+
   revalidatePath('/cashflow', 'layout');
   return {
     ok: true,
     createdId: inserted.id,
-    reference: inserted.reference_no || inserted.id.slice(0, 8).toUpperCase(),
+    reference: entryRef || inserted.reference_no || inserted.id.slice(0, 8).toUpperCase(),
     message: parsed.data.open_item_id
       ? 'Payment saved and applied to open item.'
       : 'Entry saved to ledger.',

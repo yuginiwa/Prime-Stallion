@@ -23,6 +23,11 @@ import {
   type TransactionRow,
   type UserRole,
 } from '@/domain/cashflow';
+import {
+  classifyTransactionProofState,
+  type TransactionDocumentRow,
+  type TransactionProofExceptionRow,
+} from '@/domain/cashflow-documents';
 import { rescheduleExpectedDateAction, type ActionResult } from './actions';
 import { CashflowChart } from './CashflowChart';
 import { DailyForecastChart } from './DailyForecastChart';
@@ -42,6 +47,8 @@ export function OverviewClient({
   projectAccounts,
   openItems,
   transactions,
+  documents = [],
+  proofExceptions = [],
   drafts,
   forecast7,
   forecast30,
@@ -60,6 +67,8 @@ export function OverviewClient({
   projectAccounts: ProjectAccountRow[];
   openItems: OpenItemSummary[];
   transactions: TransactionRow[];
+  documents?: TransactionDocumentRow[];
+  proofExceptions?: TransactionProofExceptionRow[];
   drafts: TransactionDraftRow[];
   forecast7: DailyForecastResult;
   forecast30: DailyForecastResult;
@@ -95,6 +104,31 @@ export function OverviewClient({
     expenseGroups.reduce((sum, g) => sum + costGroupTotals[g], 0),
   );
   const recentNonVoid = transactions.filter((t) => t.status !== 'void').slice(0, 8);
+
+  const proofSummary = (() => {
+    let missingProof = 0;
+    let awaitingReview = 0;
+    let uploadFailed = 0;
+    const excMap = new Map(proofExceptions.map((e) => [e.transaction_id, e]));
+    const docsByTxn = new Map<string, TransactionDocumentRow[]>();
+    for (const d of documents) {
+      const arr = docsByTxn.get(d.transaction_id) ?? [];
+      arr.push(d);
+      docsByTxn.set(d.transaction_id, arr);
+    }
+    for (const t of transactions) {
+      if (t.status === 'void') continue;
+      const st = classifyTransactionProofState({
+        transaction: t,
+        documents: docsByTxn.get(t.id) ?? [],
+        exception: excMap.get(t.id) ?? null,
+      });
+      if (st === 'missing_proof') missingProof += 1;
+      else if (st === 'awaiting_review') awaitingReview += 1;
+      else if (st === 'upload_failed') uploadFailed += 1;
+    }
+    return { missingProof, awaitingReview, uploadFailed };
+  })();
 
   return (
     <>
@@ -511,6 +545,44 @@ export function OverviewClient({
           </div>
         </section>
       )}
+
+      {/* Receipt Proof Queues Shortcut Strip */}
+      <section className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div>
+            <h2>Supporting documents &amp; proof queues</h2>
+            <p className={styles.kpiHint}>
+              Entries missing receipts, failed uploads, or awaiting review (independent from bank
+              clearing status).
+            </p>
+          </div>
+          <div className={styles.filters}>
+            <Link
+              href="/cashflow/receipts?queue=missing_proof"
+              className={`${styles.btnOutline} ${styles.btnSmall}`}
+            >
+              Missing proof ({proofSummary.missingProof})
+            </Link>
+            <Link
+              href="/cashflow/receipts?queue=awaiting_review"
+              className={`${styles.btnOutline} ${styles.btnSmall}`}
+            >
+              Awaiting review ({proofSummary.awaitingReview})
+            </Link>
+            {proofSummary.uploadFailed > 0 && (
+              <Link
+                href="/cashflow/receipts?queue=upload_failed"
+                className={`${styles.btnDanger} ${styles.btnSmall}`}
+              >
+                Upload failed ({proofSummary.uploadFailed})
+              </Link>
+            )}
+            <Link href="/cashflow/receipts" className={`${styles.btnPrimary} ${styles.btnSmall}`}>
+              Find a receipt ›
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Guided 3-step Record Entry Drawer */}
       {drawerOpen && canWrite && (

@@ -20,6 +20,8 @@ export type UserProfile = {
   email: string;
   role: UserRole;
   is_active: boolean;
+  can_view_sensitive_docs?: boolean;
+  can_export_doc_packs?: boolean;
   created_at: string;
 };
 
@@ -138,6 +140,7 @@ export type CategoryRow = {
 
 export type TransactionRow = {
   id: string;
+  entry_ref?: string | null;
   txn_date: string;
   due_date: string | null;
   expected_date?: string | null;
@@ -346,12 +349,14 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
     trimmed === '/quotations' ||
     trimmed.startsWith('/quotations/') ||
     trimmed === '/pm' ||
-    trimmed.startsWith('/pm/');
+    trimmed.startsWith('/pm/') ||
+    trimmed === '/quantities' ||
+    trimmed.startsWith('/quantities/');
   if (!allowedPrefix) return '/portal';
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
     return '/portal';
   }
-  if (!/^\/(?:portal|cashflow|estimates|quotations|pm)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     return '/portal';
   }
   return trimmed;

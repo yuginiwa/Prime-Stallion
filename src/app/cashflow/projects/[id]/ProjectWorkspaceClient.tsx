@@ -144,6 +144,12 @@ export function ProjectWorkspaceClient({
           >
             View ledger
           </Link>
+          <Link
+            href={`/cashflow/receipts?project=${project.id}`}
+            className={styles.btnOutline}
+          >
+            Financial receipts
+          </Link>
           {canWrite && (
             <button
               type="button"
