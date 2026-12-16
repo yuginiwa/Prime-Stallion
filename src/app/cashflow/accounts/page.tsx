@@ -12,12 +12,15 @@ export default async function AccountsPage() {
     getCashflowDataset('/cashflow/accounts'),
   ]);
 
-  const balances = computeAccountBalances(data.accounts, data.transactions);
+  const balances = computeAccountBalances(data.accounts, data.transactions, data.todayIso);
 
   return (
     <AccountsClient
       role={session.profile.role}
+      currentUserId={session.userId}
       accounts={balances}
+      projects={data.projects}
+      walletRequests={data.walletRequests}
       todayIso={data.todayIso}
     />
   );

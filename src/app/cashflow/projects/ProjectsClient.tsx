@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import {
   PROJECT_TYPE_LABELS,
   formatPhp,
@@ -9,14 +9,8 @@ import {
   type ProjectStatus,
   type UserRole,
 } from '@/domain/cashflow';
-import {
-  createProjectAction,
-  updateProjectStatusAction,
-  type ActionResult,
-} from '../actions';
+import { updateProjectStatusAction } from '../actions';
 import styles from '../cashflow.module.css';
-
-const initialResult: ActionResult = { ok: false, message: '' };
 
 export function ProjectsClient({
   role,
@@ -27,107 +21,35 @@ export function ProjectsClient({
 }) {
   const canWrite = role === 'admin' || role === 'encoder';
   const isAdmin = role === 'admin';
-  const [showForm, setShowForm] = useState(false);
-  const [statusFeedback, setStatusFeedback] = useState('');
-  const [isUpdating, startUpdate] = useTransition();
-
-  const [createState, createFormAction, createPending] = useActionState(
-    createProjectAction,
-    initialResult,
+  const [statusFeedback, setStatusFeedback] = useState<{ ok: boolean; message: string } | null>(
+    null,
   );
+  const [isUpdating, startUpdate] = useTransition();
 
   return (
     <>
       <div className={styles.pageHead}>
         <div>
-          <h1>Project Cash Positions</h1>
+          <h1>Projects &amp; Cost Centers</h1>
           <p className={styles.pageSub}>
-            Monitor contract collections, direct construction costs, budget utilization, and net cash per project.
+            Open any project workspace to inspect contract billing, retention, cost budget,
+            dedicated site cash on hand, and open payables or receivables.
           </p>
         </div>
         {canWrite && (
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            onClick={() => setShowForm((v) => !v)}
-          >
-            {showForm ? 'Close Form' : '+ New Project / Cost Center'}
-          </button>
+          <Link href="/cashflow/projects/new" className={styles.btnPrimary}>
+            + New project
+          </Link>
         )}
       </div>
 
-      {createState.message && (
-        <div className={createState.ok ? styles.statusOk : styles.statusErr} role="status">
-          {createState.message}
-        </div>
-      )}
       {statusFeedback && (
-        <div className={styles.statusOk} role="status">
-          {statusFeedback}
+        <div
+          className={statusFeedback.ok ? styles.statusOk : styles.statusErr}
+          role="status"
+        >
+          {statusFeedback.message}
         </div>
-      )}
-
-      {showForm && canWrite && (
-        <section className={styles.panel} aria-labelledby="new-project-title">
-          <h2 id="new-project-title">Add Project / Cost Center</h2>
-          <form action={createFormAction} className={styles.fieldGrid}>
-            <label className={styles.field}>
-              Project Code
-              <input name="code" required maxLength={32} placeholder="e.g. PS-2026-004" />
-            </label>
-            <label className={styles.field}>
-              Project Name
-              <input name="name" required maxLength={160} placeholder="e.g. Avida Settings Nuvali" />
-            </label>
-            <label className={styles.field}>
-              Client Name
-              <input name="client_name" maxLength={160} placeholder="Owner / Developer" />
-            </label>
-            <label className={styles.field}>
-              Site Location
-              <input name="location" maxLength={160} placeholder="City, Province" />
-            </label>
-            <label className={styles.field}>
-              Project Lane
-              <select name="project_type" defaultValue="build">
-                {Object.entries(PROJECT_TYPE_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.field}>
-              Status
-              <select name="status" defaultValue="active">
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-                <option value="on_hold">On Hold</option>
-              </select>
-            </label>
-            <label className={styles.field}>
-              Contract Amount (PHP)
-              <input name="contract_amount" inputMode="decimal" defaultValue="0" />
-            </label>
-            <label className={styles.field}>
-              Estimated Cost Budget (PHP)
-              <input name="budget" inputMode="decimal" defaultValue="0" />
-            </label>
-            <label className={styles.field}>
-              Retention % (0–50)
-              <input name="retention_pct" type="number" step="0.5" min="0" max="50" defaultValue="0" />
-            </label>
-            <label className={styles.field}>
-              Start Date (Optional)
-              <input name="start_date" type="date" />
-            </label>
-            <div className={`${styles.filters} ${styles.fieldFull}`}>
-              <button type="submit" className={styles.btnPrimary} disabled={createPending}>
-                {createPending ? 'Creating…' : 'Create Project'}
-              </button>
-            </div>
-          </form>
-        </section>
       )}
 
       <section className={styles.panel}>
@@ -137,109 +59,158 @@ export function ProjectsClient({
               <tr>
                 <th>Project</th>
                 <th>Status</th>
-                <th className={styles.num}>Contract</th>
-                <th className={styles.num}>Collected</th>
-                <th className={styles.num}>Spent</th>
-                <th className={styles.num}>Net Cash</th>
-                <th>Budget Burn</th>
-                <th>Ledger</th>
+                <th className={styles.num}>Approved Contract</th>
+                <th className={styles.num}>Client Payments</th>
+                <th className={styles.num}>Expenses Paid</th>
+                <th className={styles.num}>Net Project Cash</th>
+                <th className={styles.num}>Site Cash</th>
+                <th>Cost Budget</th>
+                <th>Workspace</th>
               </tr>
             </thead>
             <tbody>
-              {positions.map((p) => {
-                const overBudget = p.budgetUsedPct !== null && p.budgetUsedPct > 90;
-                return (
-                  <tr key={p.id}>
-                    <td>
-                      <strong>{p.name}</strong>
-                      <div className={styles.kpiHint}>
-                        {p.code} · {PROJECT_TYPE_LABELS[p.project_type]}
-                        {p.location ? ` · ${p.location}` : ''}
-                      </div>
-                    </td>
-                    <td>
-                      {isAdmin ? (
-                        <select
-                          aria-label={`Status for ${p.name}`}
-                          className={styles.select}
-                          style={{ minHeight: '34px', fontSize: '0.82rem' }}
-                          disabled={isUpdating}
-                          defaultValue={p.status}
-                          onChange={(e) => {
-                            const next = e.target.value as ProjectStatus;
-                            startUpdate(async () => {
-                              const res = await updateProjectStatusAction(p.id, next);
-                              setStatusFeedback(res.message);
-                            });
-                          }}
+              {positions.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '28px' }}>
+                    No projects created yet.
+                  </td>
+                </tr>
+              ) : (
+                positions.map((p) => {
+                  const overBudget = p.budgetUsedPct !== null && p.budgetUsedPct > 90;
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <Link
+                          href={`/cashflow/projects/${p.id}`}
+                          style={{ fontWeight: 600, color: 'inherit', textDecoration: 'none' }}
                         >
-                          <option value="active">Active</option>
-                          <option value="completed">Completed</option>
-                          <option value="on_hold">On Hold</option>
-                        </select>
-                      ) : (
-                        <span className={`${styles.badge} ${styles.badgeCleared}`}>{p.status}</span>
-                      )}
-                    </td>
-                    <td className={styles.num}>
-                      {p.contract_amount_cents > 0 ? formatPhp(p.contract_amount_cents) : '—'}
-                      {p.retentionCents > 0 && (
+                          {p.name}
+                        </Link>
                         <div className={styles.kpiHint}>
-                          Ret ({p.retention_pct}%): {formatPhp(p.retentionCents)}
+                          {p.code} · {PROJECT_TYPE_LABELS[p.project_type]}
+                          {p.location ? ` · ${p.location}` : ''}
                         </div>
-                      )}
-                    </td>
-                    <td className={`${styles.num} ${styles.positive}`}>
-                      <strong>{formatPhp(p.collectedCents)}</strong>
-                      {p.collectionPct !== null && (
-                        <div className={styles.kpiHint}>{p.collectionPct}% collected</div>
-                      )}
-                    </td>
-                    <td className={`${styles.num} ${styles.negative}`}>
-                      <strong>{formatPhp(p.spentCents)}</strong>
-                      {p.pendingOutflowCents > 0 && (
+                      </td>
+                      <td>
+                        {isAdmin ? (
+                          <select
+                            aria-label={`Status for ${p.name}`}
+                            className={styles.select}
+                            style={{ minHeight: '34px', fontSize: '0.82rem' }}
+                            disabled={isUpdating}
+                            defaultValue={p.status}
+                            onChange={(e) => {
+                              const next = e.target.value as ProjectStatus;
+                              startUpdate(async () => {
+                                const res = await updateProjectStatusAction(p.id, next);
+                                setStatusFeedback({ ok: res.ok, message: res.message });
+                              });
+                            }}
+                          >
+                            <option value="active">Active</option>
+                            <option value="completed">Completed</option>
+                            <option value="on_hold">On Hold</option>
+                          </select>
+                        ) : (
+                          <span className={`${styles.badge} ${styles.badgeCleared}`}>
+                            {p.status}
+                          </span>
+                        )}
+                      </td>
+                      <td className={styles.num}>
+                        {p.approvedContractCents > 0 ? (
+                          formatPhp(p.approvedContractCents)
+                        ) : (
+                          <span className={styles.kpiHint}>Not set</span>
+                        )}
+                        {p.retentionOutstandingCents > 0 && (
+                          <div className={styles.kpiHint}>
+                            Retention held: {formatPhp(p.retentionOutstandingCents)}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${styles.num} ${styles.positive}`}>
+                        <strong>{formatPhp(p.collectedCents)}</strong>
                         <div className={styles.kpiHint}>
-                          Pending: {formatPhp(p.pendingOutflowCents)}
+                          {p.collectionPct !== null ? `${p.collectionPct}% collected` : 'Not set'}
                         </div>
-                      )}
-                    </td>
-                    <td
-                      className={`${styles.num} ${
-                        p.netCashCents >= 0 ? styles.positive : styles.negative
-                      }`}
-                    >
-                      <strong>{formatPhp(p.netCashCents, { signed: true })}</strong>
-                    </td>
-                    <td style={{ minWidth: '140px' }}>
-                      {p.budget_cents > 0 ? (
-                        <>
-                          <div style={{ fontSize: '0.8rem' }}>
-                            <strong>{p.budgetUsedPct ?? 0}%</strong> of {formatPhp(p.budget_cents)}
+                        {p.financingInflowCents > 0 && (
+                          <div className={styles.kpiHint}>
+                            Excl. {formatPhp(p.financingInflowCents)} financing
                           </div>
-                          <div className={styles.progressTrack}>
-                            <div
-                              className={`${styles.progressFill} ${
-                                overBudget ? styles.progressFillWarn : styles.progressFillGold
-                              }`}
-                              style={{ width: `${Math.min(100, p.budgetUsedPct ?? 0)}%` }}
-                            />
+                        )}
+                      </td>
+                      <td className={`${styles.num} ${styles.negative}`}>
+                        <strong>{formatPhp(p.spentCents)}</strong>
+                        {p.unpaidCommitmentsCents > 0 ? (
+                          <div className={styles.kpiHint}>
+                            Committed: {formatPhp(p.unpaidCommitmentsCents)}
                           </div>
-                        </>
-                      ) : (
-                        <span className={styles.kpiHint}>No budget cap</span>
-                      )}
-                    </td>
-                    <td>
-                      <Link
-                        href={`/cashflow/transactions?project=${p.id}`}
-                        className={`${styles.btnOutline} ${styles.btnSmall}`}
+                        ) : (
+                          <div className={styles.kpiHint}>
+                            {p.hasCommitmentsTracked ? 'No unpaid bills' : 'Commitments not tracked'}
+                          </div>
+                        )}
+                      </td>
+                      <td
+                        className={`${styles.num} ${
+                          p.netCashCents >= 0 ? styles.positive : styles.negative
+                        }`}
                       >
-                        {p.txnCount} entries ↗
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
+                        <strong>{formatPhp(p.netCashCents, { signed: true })}</strong>
+                        <div className={styles.kpiHint}>Cash flow only</div>
+                      </td>
+                      <td className={styles.num}>
+                        {p.siteWalletNames.length > 0 ? (
+                          <>
+                            <strong>{formatPhp(p.siteCashCents)}</strong>
+                            <div className={styles.kpiHint}>{p.siteWalletNames.join(', ')}</div>
+                          </>
+                        ) : (
+                          <span className={styles.kpiHint}>No site wallet</span>
+                        )}
+                      </td>
+                      <td style={{ minWidth: '150px' }}>
+                        {p.approvedBudgetCents > 0 && p.budgetUsedPct !== null ? (
+                          <>
+                            <div style={{ fontSize: '0.8rem' }}>
+                              <strong>{p.budgetUsedPct}%</strong> of{' '}
+                              {formatPhp(p.approvedBudgetCents)}
+                            </div>
+                            <div className={styles.progressTrack}>
+                              <div
+                                className={`${styles.progressFill} ${
+                                  overBudget ? styles.progressFillWarn : styles.progressFillGold
+                                }`}
+                                style={{ width: `${Math.min(100, p.budgetUsedPct)}%` }}
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <span className={styles.kpiHint}>Not set</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className={styles.filters} style={{ gap: '6px' }}>
+                          <Link
+                            href={`/cashflow/projects/${p.id}`}
+                            className={`${styles.btnOutline} ${styles.btnSmall}`}
+                          >
+                            Open workspace ›
+                          </Link>
+                          <Link
+                            href={`/cashflow/transactions?project=${p.id}`}
+                            className={`${styles.btnOutline} ${styles.btnSmall}`}
+                          >
+                            {p.txnCount} entries
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

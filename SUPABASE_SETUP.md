@@ -2,13 +2,18 @@
 
 The `/login` and `/cashflow` routes are intentionally **omitted** from public navigation, footer, `sitemap.xml`, and `robots.txt`. Access them directly by URL (`/login` or `/cashflow`).
 
-## 1. Create the Supabase Project
+## 1. Create the Supabase Project & Run Migrations
 1. Sign in to [supabase.com](https://supabase.com) and create a new project in **Singapore (`ap-southeast-1`)**.
-2. Open **SQL Editor** and run the full contents of [`supabase/migrations/001_cashflow_schema.sql`](./supabase/migrations/001_cashflow_schema.sql).
+2. Open **SQL Editor** and run [`supabase/migrations/001_cashflow_schema.sql`](./supabase/migrations/001_cashflow_schema.sql) first:
    - Creates `user_profiles`, `accounts`, `cf_projects`, `categories`, `transactions`, and immutable `audit_logs`.
    - Enables Row-Level Security (RLS) with zero `anon` permissions.
    - Creates the private `cashflow-receipts` storage bucket (5 MB limit; JPEG, PNG, WebP, PDF).
    - Seeds 19 construction cash flow categories and the `PS-OVERHEAD` cost center.
+3. Then run [`supabase/migrations/002_cashflow_v2_workflows.sql`](./supabase/migrations/002_cashflow_v2_workflows.sql) in **SQL Editor**:
+   - Extends `accounts` (`dedicated_project_id`, `custodian`) and `transactions` (`expected_date`, `cleared_date`, idempotent `submission_key`, `replaces_transaction_id`, `is_capital_or_financing`) and backfills `cleared_date = txn_date` on existing cleared entries.
+   - Adds `trg_guard_account_archive` to prevent archiving funded accounts or accounts with pending checks/movements.
+   - Adds `project_accounts`, `wallet_requests`, `transaction_drafts`, `open_items`, `item_settlements`, `project_change_orders`, `project_memberships`, and atomic settlement RPC `public.cf_allocate_settlement`.
+   - Applies strict RLS policies with zero `anon` access.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

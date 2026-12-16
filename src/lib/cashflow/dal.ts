@@ -3,9 +3,15 @@ import type {
   AccountRow,
   AuditLogRow,
   CategoryRow,
+  ChangeOrderRow,
+  ItemSettlementRow,
+  OpenItemRow,
+  ProjectAccountRow,
   ProjectRow,
+  TransactionDraftRow,
   TransactionRow,
   UserProfile,
+  WalletRequestRow,
 } from '@/domain/cashflow';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { requireCashflowSession } from './auth';
@@ -15,11 +21,17 @@ export type CashflowDataset = {
   projects: ProjectRow[];
   categories: CategoryRow[];
   transactions: TransactionRow[];
+  projectAccounts: ProjectAccountRow[];
+  walletRequests: WalletRequestRow[];
+  drafts: TransactionDraftRow[];
+  openItems: OpenItemRow[];
+  settlements: ItemSettlementRow[];
+  changeOrders: ChangeOrderRow[];
   todayIso: string;
+  v2SchemaReady: boolean;
 };
 
 export function getManilaTodayIso(): string {
-  // Format YYYY-MM-DD in Asia/Manila timezone so PHP business dates align with Cavite operations
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila',
     year: 'numeric',
@@ -33,22 +45,42 @@ export function getManilaTodayIso(): string {
 }
 
 export async function getCashflowDataset(nextPath = '/cashflow'): Promise<CashflowDataset> {
-  await requireCashflowSession({ nextPath });
+  const session = await requireCashflowSession({ nextPath });
   const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return {
-      accounts: [],
-      projects: [],
-      categories: [],
-      transactions: [],
-      todayIso: getManilaTodayIso(),
-    };
-  }
+  const empty: CashflowDataset = {
+    accounts: [],
+    projects: [],
+    categories: [],
+    transactions: [],
+    projectAccounts: [],
+    walletRequests: [],
+    drafts: [],
+    openItems: [],
+    settlements: [],
+    changeOrders: [],
+    todayIso: getManilaTodayIso(),
+    v2SchemaReady: false,
+  };
+  if (!supabase) return empty;
 
-  const [accountsRes, projectsRes, categoriesRes, txnsRes] = await Promise.all([
+  // Query core v1+v2 tables in parallel; fall back cleanly if 002_cashflow_v2_workflows.sql isn't applied yet
+  const [
+    accountsV2Res,
+    projectsRes,
+    categoriesRes,
+    txnsV2Res,
+    projectAccountsRes,
+    walletRequestsRes,
+    draftsRes,
+    openItemsRes,
+    settlementsRes,
+    changeOrdersRes,
+  ] = await Promise.all([
     supabase
       .from('accounts')
-      .select('id, name, account_type, account_last4, opening_balance_cents, opening_date, is_archived, created_at')
+      .select(
+        'id, name, account_type, account_last4, opening_balance_cents, opening_date, is_archived, dedicated_project_id, custodian, created_at',
+      )
       .order('is_archived', { ascending: true })
       .order('name', { ascending: true }),
     supabase
@@ -66,22 +98,85 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     supabase
       .from('transactions')
       .select(
-        'id, txn_date, due_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, created_by, voided_by, voided_at, created_at',
+        'id, txn_date, due_date, expected_date, cleared_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, submission_key, replaces_transaction_id, is_capital_or_financing, created_by, voided_by, voided_at, created_at',
       )
       .order('txn_date', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(2000),
+    supabase
+      .from('project_accounts')
+      .select('id, project_id, account_id, is_default_collection, is_default_expense'),
+    supabase
+      .from('wallet_requests')
+      .select(
+        'id, project_id, requested_by, wallet_name, custodian, fund_from_account_id, proposed_transfer_cents, status, decision_by, decision_note, decision_at, created_account_id, created_at',
+      )
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('transaction_drafts')
+      .select('id, created_by, title, payload, updated_at')
+      .eq('created_by', session.userId)
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('open_items')
+      .select(
+        'id, project_id, direction, item_kind, title, counterparty, reference_no, gross_amount_cents, retention_withheld_cents, retention_released_cents, due_date, expected_date, is_cancelled, notes, created_by, created_at',
+      )
+      .order('due_date', { ascending: true }),
+    supabase
+      .from('item_settlements')
+      .select('id, open_item_id, transaction_id, allocated_cents, created_by, created_at')
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('project_change_orders')
+      .select(
+        'id, project_id, title, contract_delta_cents, budget_delta_cents, status, approved_at, created_at',
+      )
+      .order('created_at', { ascending: false }),
   ]);
 
+  // Graceful fallback to v1 columns if v2 migration hasn't been applied yet
+  let accounts: AccountRow[] = (accountsV2Res.data ?? []) as AccountRow[];
+  let transactions: TransactionRow[] = (txnsV2Res.data ?? []) as TransactionRow[];
+  const v2SchemaReady = !accountsV2Res.error && !txnsV2Res.error && !openItemsRes.error;
+
+  if (accountsV2Res.error) {
+    const fallbackAcc = await supabase
+      .from('accounts')
+      .select('id, name, account_type, account_last4, opening_balance_cents, opening_date, is_archived, created_at')
+      .order('is_archived', { ascending: true })
+      .order('name', { ascending: true });
+    accounts = (fallbackAcc.data ?? []) as AccountRow[];
+  }
+
+  if (txnsV2Res.error) {
+    const fallbackTxn = await supabase
+      .from('transactions')
+      .select(
+        'id, txn_date, due_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, created_by, voided_by, voided_at, created_at',
+      )
+      .order('txn_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(2000);
+    transactions = (fallbackTxn.data ?? []) as TransactionRow[];
+  }
+
   return {
-    accounts: (accountsRes.data ?? []) as AccountRow[],
+    accounts,
     projects: ((projectsRes.data ?? []) as ProjectRow[]).map((p) => ({
       ...p,
       retention_pct: Number(p.retention_pct ?? 0),
     })),
     categories: (categoriesRes.data ?? []) as CategoryRow[],
-    transactions: (txnsRes.data ?? []) as TransactionRow[],
+    transactions,
+    projectAccounts: (projectAccountsRes.data ?? []) as ProjectAccountRow[],
+    walletRequests: (walletRequestsRes.data ?? []) as WalletRequestRow[],
+    drafts: (draftsRes.data ?? []) as TransactionDraftRow[],
+    openItems: (openItemsRes.data ?? []) as OpenItemRow[],
+    settlements: (settlementsRes.data ?? []) as ItemSettlementRow[],
+    changeOrders: (changeOrdersRes.data ?? []) as ChangeOrderRow[],
     todayIso: getManilaTodayIso(),
+    v2SchemaReady,
   };
 }
 

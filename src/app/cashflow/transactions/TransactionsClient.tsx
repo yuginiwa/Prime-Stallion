@@ -4,64 +4,73 @@ import { useActionState, useMemo, useState, useTransition } from 'react';
 import {
   PAYMENT_METHOD_LABELS,
   formatPhp,
-  type AccountRow,
+  getEffectiveClearedDate,
+  type AccountBalance,
   type CategoryRow,
+  type OpenItemSummary,
+  type ProjectAccountRow,
   type ProjectRow,
+  type TransactionDraftRow,
   type TransactionRow,
-  type TxnType,
   type UserRole,
 } from '@/domain/cashflow';
 import {
-  createTransactionAction,
   markTransactionClearedAction,
   voidTransactionAction,
   type ActionResult,
 } from '../actions';
+import { RecordEntryDrawer } from '../RecordEntryDrawer';
 import styles from '../cashflow.module.css';
 
 const initialResult: ActionResult = { ok: false, message: '' };
 
 export function TransactionsClient({
   role,
+  currentUserId,
   accounts,
   projects,
   categories,
+  projectAccounts,
+  openItems,
   transactions,
+  drafts,
   todayIso,
   initialNewOpen,
   initialProjectId,
   initialStatus,
+  initialAccountId,
 }: {
   role: UserRole;
-  accounts: AccountRow[];
+  currentUserId: string;
+  accounts: AccountBalance[];
   projects: ProjectRow[];
   categories: CategoryRow[];
+  projectAccounts: ProjectAccountRow[];
+  openItems: OpenItemSummary[];
   transactions: TransactionRow[];
+  drafts: TransactionDraftRow[];
   todayIso: string;
   initialNewOpen: boolean;
   initialProjectId: string;
   initialStatus: string;
+  initialAccountId: string;
 }) {
   const canWrite = role === 'admin' || role === 'encoder';
   const isAdmin = role === 'admin';
 
   const [drawerOpen, setDrawerOpen] = useState(initialNewOpen && canWrite);
-  const [txnType, setTxnType] = useState<TxnType>('outflow');
+  const [clearTarget, setClearTarget] = useState<TransactionRow | null>(null);
+  const [clearDate, setClearDate] = useState<string>(todayIso);
   const [voidTarget, setVoidTarget] = useState<TransactionRow | null>(null);
-  const [clearFeedback, setClearFeedback] = useState('');
+  const [clearFeedback, setClearFeedback] = useState<ActionResult | null>(null);
   const [isClearing, startClear] = useTransition();
 
-  // Filters
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState(initialStatus || 'all');
   const [filterProject, setFilterProject] = useState(initialProjectId || 'all');
-  const [filterAccount, setFilterAccount] = useState('all');
+  const [filterAccount, setFilterAccount] = useState(initialAccountId || 'all');
 
-  const [createState, createFormAction, createPending] = useActionState(
-    createTransactionAction,
-    initialResult,
-  );
   const [voidState, voidFormAction, voidPending] = useActionState(
     voidTransactionAction,
     initialResult,
@@ -70,9 +79,6 @@ export function TransactionsClient({
   const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-
-  const activeAccounts = accounts.filter((a) => !a.is_archived);
-  const visibleCategories = categories.filter((c) => c.kind === txnType);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -101,7 +107,7 @@ export function TransactionsClient({
     let inflow = 0;
     let outflow = 0;
     for (const t of filtered) {
-      if (t.status === 'void' || t.txn_type === 'transfer') continue;
+      if (t.status !== 'cleared' || t.txn_type === 'transfer') continue;
       if (t.txn_type === 'inflow') inflow += t.amount_cents;
       else outflow += t.amount_cents;
     }
@@ -112,12 +118,13 @@ export function TransactionsClient({
     <>
       <div className={styles.pageHead}>
         <div>
-          <h1>Transactions Ledger</h1>
+          <h1>Transactions ledger</h1>
           <p className={styles.pageSub}>
-            Showing {filtered.length} entries · Filtered Inflow{' '}
-            <strong className={styles.positive}>{formatPhp(totals.inflow)}</strong> · Outflow{' '}
+            Showing {filtered.length} entries · Cleared inflow{' '}
+            <strong className={styles.positive}>{formatPhp(totals.inflow)}</strong> · Cleared outflow{' '}
             <strong className={styles.negative}>{formatPhp(totals.outflow)}</strong> · Net{' '}
             <strong>{formatPhp(totals.net, { signed: true })}</strong>
+            {drafts.length > 0 ? ` · ${drafts.length} saved draft${drafts.length === 1 ? '' : 's'}` : ''}
           </p>
         </div>
         <div className={styles.filters}>
@@ -127,24 +134,21 @@ export function TransactionsClient({
               className={styles.btnPrimary}
               onClick={() => setDrawerOpen(true)}
             >
-              + Record Entry
+              + Record entry
             </button>
           )}
-          <a href="/api/cashflow/export" className={styles.btnOutline}>
+          <a
+            href={`/api/cashflow/export${filterProject !== 'all' ? `?project=${filterProject}` : ''}`}
+            className={styles.btnOutline}
+          >
             Download CSV
           </a>
         </div>
       </div>
 
       {clearFeedback && (
-        <div className={styles.statusOk} role="status">
-          {clearFeedback}
-        </div>
-      )}
-
-      {createState.message && (
-        <div className={createState.ok ? styles.statusOk : styles.statusErr} role="status">
-          {createState.message}
+        <div className={clearFeedback.ok ? styles.statusOk : styles.statusErr} role="status">
+          {clearFeedback.message}
         </div>
       )}
 
@@ -219,7 +223,7 @@ export function TransactionsClient({
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Date</th>
+                <th>Dates (Manila)</th>
                 <th>Type</th>
                 <th>Project &amp; Category</th>
                 <th>Details &amp; Counterparty</th>
@@ -244,13 +248,24 @@ export function TransactionsClient({
                   const dstAcc = t.counterpart_account_id
                     ? accountMap.get(t.counterpart_account_id)
                     : null;
+                  const canClearThis =
+                    t.status === 'pending' &&
+                    (isAdmin || (role === 'encoder' && t.created_by === currentUserId));
 
                   return (
                     <tr key={t.id} className={t.status === 'void' ? styles.rowVoid : undefined}>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <strong>{t.txn_date}</strong>
-                        {t.due_date && (
+                        <strong>
+                          {t.status === 'cleared' ? getEffectiveClearedDate(t) : t.txn_date}
+                        </strong>
+                        {t.status === 'cleared' && t.cleared_date && t.cleared_date !== t.txn_date && (
+                          <div className={styles.kpiHint}>Entry {t.txn_date}</div>
+                        )}
+                        {t.status === 'pending' && t.due_date && (
                           <div className={styles.kpiHint}>Due {t.due_date}</div>
+                        )}
+                        {t.expected_date && (
+                          <div className={styles.kpiHint}>Rev. {t.expected_date}</div>
                         )}
                       </td>
                       <td>
@@ -335,16 +350,14 @@ export function TransactionsClient({
                               Receipt ↗
                             </a>
                           )}
-                          {canWrite && t.status === 'pending' && (
+                          {canClearThis && (
                             <button
                               type="button"
                               className={`${styles.btnDark} ${styles.btnSmall}`}
                               disabled={isClearing}
                               onClick={() => {
-                                startClear(async () => {
-                                  const res = await markTransactionClearedAction(t.id);
-                                  setClearFeedback(res.message);
-                                });
+                                setClearDate(todayIso);
+                                setClearTarget(t);
                               }}
                             >
                               Mark Cleared
@@ -371,202 +384,89 @@ export function TransactionsClient({
       </section>
 
       {drawerOpen && canWrite && (
+        <RecordEntryDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          accounts={accounts}
+          projects={projects}
+          categories={categories}
+          projectAccounts={projectAccounts}
+          openItems={openItems}
+          transactions={transactions}
+          drafts={drafts}
+          todayIso={todayIso}
+          preset={
+            filterProject !== 'all'
+              ? { projectId: filterProject, startStep: 1 }
+              : undefined
+          }
+        />
+      )}
+
+      {/* Confirm Actual Clearing Date Modal (A09 — never auto-clear checks) */}
+      {clearTarget && (
         <div
           className={styles.drawerBackdrop}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="record-entry-title"
+          aria-labelledby="clear-date-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setDrawerOpen(false);
+            if (e.target === e.currentTarget) setClearTarget(null);
           }}
         >
-          <div className={styles.drawer}>
+          <div className={styles.drawer} style={{ width: 'min(100%, 420px)' }}>
             <div className={styles.panelHead}>
-              <h2 id="record-entry-title">Record Cash Flow Entry</h2>
+              <h2 id="clear-date-title">Confirm actual clearing</h2>
               <button
                 type="button"
                 className={`${styles.btnOutline} ${styles.btnSmall}`}
-                onClick={() => setDrawerOpen(false)}
+                onClick={() => setClearTarget(null)}
               >
                 Close
               </button>
             </div>
-
-            {activeAccounts.length === 0 ? (
-              <p className={styles.statusErr}>
-                Create at least one account (e.g. Bank or Petty Cash) in the Accounts tab before recording entries.
-              </p>
-            ) : (
-              <form action={createFormAction} style={{ display: 'grid', gap: '16px' }}>
-                <input type="hidden" name="txn_type" value={txnType} />
-
-                <div className={styles.typeToggle} role="group" aria-label="Entry type">
-                  {(['outflow', 'inflow', 'transfer'] as const).map((kind) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      className={`${styles.typeBtn} ${txnType === kind ? styles.typeBtnActive : ''}`}
-                      onClick={() => setTxnType(kind)}
-                    >
-                      {kind === 'outflow' ? 'Outflow' : kind === 'inflow' ? 'Inflow' : 'Transfer'}
-                    </button>
-                  ))}
-                </div>
-
-                <div className={styles.fieldGrid}>
-                  <label className={styles.field}>
-                    Amount (PHP)
-                    <input
-                      name="amount"
-                      type="text"
-                      inputMode="decimal"
-                      required
-                      placeholder="e.g. 45,000.00"
-                    />
-                  </label>
-
-                  <label className={styles.field}>
-                    Status
-                    <select name="status" defaultValue="cleared">
-                      <option value="cleared">Cleared (Cash Moved)</option>
-                      <option value="pending">Pending (Billing / PDC)</option>
-                    </select>
-                  </label>
-
-                  <label className={styles.field}>
-                    Transaction Date
-                    <input name="txn_date" type="date" required defaultValue={todayIso} />
-                  </label>
-
-                  <label className={styles.field}>
-                    Due / PDC Maturity (Optional)
-                    <input name="due_date" type="date" />
-                  </label>
-
-                  <label className={styles.field}>
-                    {txnType === 'transfer' ? 'From Account' : 'Account'}
-                    <select name="account_id" required defaultValue={activeAccounts[0]?.id ?? ''}>
-                      {activeAccounts.map((acc) => (
-                        <option key={acc.id} value={acc.id}>
-                          {acc.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {txnType === 'transfer' ? (
-                    <label className={styles.field}>
-                      To Account
-                      <select
-                        name="counterpart_account_id"
-                        required
-                        defaultValue={activeAccounts[1]?.id ?? ''}
-                      >
-                        <option value="">Choose destination</option>
-                        {activeAccounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : (
-                    <label className={styles.field}>
-                      Category
-                      <select name="category_id" required defaultValue={visibleCategories[0]?.id ?? ''}>
-                        {visibleCategories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-
-                  {txnType !== 'transfer' && (
-                    <label className={styles.field}>
-                      Project / Cost Center
-                      <select name="project_id" defaultValue={projects[0]?.id ?? ''}>
-                        <option value="">None / General</option>
-                        {projects.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.code} · {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-
-                  <label className={styles.field}>
-                    Payment Method
-                    <select name="payment_method" defaultValue="bank_transfer">
-                      {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className={styles.field}>
-                    Client / Supplier / Payee
-                    <input
-                      name="counterparty"
-                      type="text"
-                      maxLength={160}
-                      placeholder="e.g. Wilcon Depot, Client Name"
-                    />
-                  </label>
-
-                  <label className={styles.field}>
-                    OR # / Check # / Reference
-                    <input
-                      name="reference_no"
-                      type="text"
-                      maxLength={80}
-                      placeholder="e.g. OR-1042, BDO-00921"
-                    />
-                  </label>
-
-                  <label className={`${styles.field} ${styles.fieldFull}`}>
-                    Description
-                    <textarea
-                      name="description"
-                      rows={2}
-                      required
-                      maxLength={500}
-                      placeholder="e.g. 2nd progress billing, 40 bags cement & steel bars, weekly site payroll"
-                    />
-                  </label>
-
-                  <label className={`${styles.field} ${styles.fieldFull}`}>
-                    Receipt / Voucher Attachment (Private · JPEG, PNG, WebP, PDF · max 5 MB)
-                    <input
-                      name="receipt"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                    />
-                  </label>
-                </div>
-
-                <div className={styles.filters}>
-                  <button type="submit" className={styles.btnPrimary} disabled={createPending}>
-                    {createPending ? 'Saving…' : 'Save Entry'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.btnOutline}
-                    onClick={() => setDrawerOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
+            <p className={styles.kpiHint}>
+              Confirm the Manila date when <strong>{formatPhp(clearTarget.amount_cents)}</strong> (
+              {clearTarget.description}) actually cleared the bank or wallet. Reports group cleared
+              cash by this clearing date.
+            </p>
+            <label className={styles.field}>
+              Actual clearing date
+              <input
+                type="date"
+                value={clearDate}
+                onChange={(e) => setClearDate(e.target.value)}
+              />
+            </label>
+            <div className={styles.filters}>
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                disabled={isClearing}
+                onClick={() => {
+                  const targetId = clearTarget.id;
+                  startClear(async () => {
+                    const res = await markTransactionClearedAction(targetId, clearDate);
+                    setClearFeedback(res);
+                    setClearTarget(null);
+                  });
+                }}
+              >
+                {isClearing ? 'Updating…' : 'Confirm Cleared'}
+              </button>
+              <button
+                type="button"
+                className={styles.btnOutline}
+                onClick={() => setClearTarget(null)}
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
 
+      {/* Admin Void Dialog */}
       {voidTarget && isAdmin && (
         <div
           className={styles.drawerBackdrop}
@@ -591,7 +491,7 @@ export function TransactionsClient({
             <p className={styles.kpiHint}>
               Transactions are never deleted. Voiding excludes{' '}
               <strong>{formatPhp(voidTarget.amount_cents)}</strong> ({voidTarget.description}) from
-              cash balances while preserving the audit trail.
+              cash balances and automatically reverses any settlement allocation.
             </p>
             <form
               action={async (fd) => {

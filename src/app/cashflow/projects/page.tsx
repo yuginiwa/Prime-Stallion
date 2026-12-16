@@ -12,7 +12,13 @@ export default async function CashflowProjectsPage() {
     getCashflowDataset('/cashflow/projects'),
   ]);
 
-  const positions = computeProjectPositions(data.projects, data.transactions);
+  const positions = computeProjectPositions(data.projects, data.transactions, {
+    categories: data.categories,
+    accounts: data.accounts,
+    openItems: data.openItems,
+    settlements: data.settlements,
+    changeOrders: data.changeOrders,
+  });
 
   return <ProjectsClient role={session.profile.role} positions={positions} />;
 }

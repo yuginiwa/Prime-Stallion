@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   COST_GROUP_LABELS,
   formatPhp,
+  getEffectiveClearedDate,
   type AccountRow,
   type CategoryRow,
   type CostGroup,
@@ -37,15 +38,45 @@ export function ReportsClient({
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
+  const projectDedicatedWalletIds = useMemo(() => {
+    if (projectId === 'all') return new Set<string>();
+    return new Set(
+      accounts.filter((a) => a.dedicated_project_id === projectId).map((a) => a.id),
+    );
+  }, [accounts, projectId]);
+
+  // Period filtering strictly uses cleared_date (falling back to txn_date) — A09 & A13
   const scoped = useMemo(() => {
-    return transactions.filter((t) => {
-      if (t.status !== 'cleared' || t.txn_type === 'transfer') return false;
-      if (fromDate && t.txn_date < fromDate) return false;
-      if (toDate && t.txn_date > toDate) return false;
-      if (projectId !== 'all' && t.project_id !== projectId) return false;
-      return true;
-    });
+    return transactions
+      .filter((t) => {
+        if (t.status !== 'cleared' || t.txn_type === 'transfer') return false;
+        const clearedDate = getEffectiveClearedDate(t);
+        if (fromDate && clearedDate < fromDate) return false;
+        if (toDate && clearedDate > toDate) return false;
+        if (projectId !== 'all' && t.project_id !== projectId) return false;
+        return true;
+      })
+      .sort((a, b) => getEffectiveClearedDate(b).localeCompare(getEffectiveClearedDate(a)));
   }, [transactions, fromDate, toDate, projectId]);
+
+  // Internal transfers kept completely separate from inflows/outflows (A03 & A13)
+  const scopedTransfers = useMemo(() => {
+    return transactions
+      .filter((t) => {
+        if (t.status !== 'cleared' || t.txn_type !== 'transfer') return false;
+        const clearedDate = getEffectiveClearedDate(t);
+        if (fromDate && clearedDate < fromDate) return false;
+        if (toDate && clearedDate > toDate) return false;
+        if (projectId !== 'all') {
+          const touchesWallet =
+            projectDedicatedWalletIds.has(t.account_id) ||
+            (t.counterpart_account_id ? projectDedicatedWalletIds.has(t.counterpart_account_id) : false);
+          if (!touchesWallet && t.project_id !== projectId) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => getEffectiveClearedDate(b).localeCompare(getEffectiveClearedDate(a)));
+  }, [transactions, fromDate, toDate, projectId, projectDedicatedWalletIds]);
 
   const summary = useMemo(() => {
     let inflow = 0;
@@ -66,7 +97,14 @@ export function ReportsClient({
     return { inflow, outflow, net: inflow - outflow, byGroup };
   }, [scoped, categoryMap]);
 
+  const totalTransfersCents = useMemo(
+    () => scopedTransfers.reduce((sum, t) => sum + t.amount_cents, 0),
+    [scopedTransfers],
+  );
+
+  // scope=cleared guarantees CSV matches this cleared statement and A4 PDF totals identically (A13)
   const csvParams = new URLSearchParams();
+  csvParams.set('scope', 'cleared');
   if (fromDate) csvParams.set('from', fromDate);
   if (toDate) csvParams.set('to', toDate);
   if (projectId !== 'all') csvParams.set('project', projectId);
@@ -77,7 +115,8 @@ export function ReportsClient({
         <div>
           <strong style={{ fontSize: '1.15rem' }}>{company.name}</strong>
           <div style={{ fontSize: '0.82rem', color: '#444' }}>
-            Cash Flow Statement · {fromDate || 'Beginning'} to {toDate || todayIso}
+            Cash Flow Statement (Cleared Date Basis) · {fromDate || 'Beginning'} to{' '}
+            {toDate || todayIso}
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '0.8rem', color: '#444' }}>
@@ -90,12 +129,13 @@ export function ReportsClient({
         <div>
           <h1>Cash Flow Statement &amp; Exports</h1>
           <p className={styles.pageSub}>
-            Filter cleared cash activity by period or project, then print an A4 statement or export to CSV.
+            Period totals are strictly grouped by actual clearing date (Asia/Manila) and exclude
+            internal account transfers so ledger, statement, PDF, and CSV agree to the centavo.
           </p>
         </div>
         <div className={styles.filters}>
           <a href={`/api/cashflow/export?${csvParams.toString()}`} className={styles.btnOutline}>
-            Download CSV
+            Download Cleared CSV
           </a>
           <button
             type="button"
@@ -110,11 +150,11 @@ export function ReportsClient({
       <section className={`${styles.panel} ${styles.noPrint}`} aria-label="Statement period">
         <div className={styles.filters}>
           <label className={styles.field} style={{ minWidth: '160px' }}>
-            From Date
+            Cleared From
             <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           </label>
           <label className={styles.field} style={{ minWidth: '160px' }}>
-            To Date
+            Cleared To
             <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </label>
           <label className={styles.field} style={{ minWidth: '220px' }}>
@@ -137,18 +177,21 @@ export function ReportsClient({
           <strong className={`${styles.kpiValue} ${styles.positive}`}>
             {formatPhp(summary.inflow)}
           </strong>
+          <span className={styles.kpiHint}>Excludes internal transfers</span>
         </article>
         <article className={styles.kpiCard}>
           <span className={styles.kpiLabel}>Period Cleared Outflows</span>
           <strong className={`${styles.kpiValue} ${styles.negative}`}>
             {formatPhp(summary.outflow)}
           </strong>
+          <span className={styles.kpiHint}>Excludes internal transfers</span>
         </article>
         <article className={`${styles.kpiCard} ${styles.kpiCardDark}`}>
           <span className={styles.kpiLabel}>Net Cash Movement</span>
           <strong className={styles.kpiValue}>
             {formatPhp(summary.net, { signed: true })}
           </strong>
+          <span className={styles.kpiHint}>Cash flow only (not accrual profit)</span>
         </article>
       </section>
 
@@ -180,12 +223,12 @@ export function ReportsClient({
       </section>
 
       <section className={styles.panel}>
-        <h2>Detailed Statement Entries</h2>
+        <h2>Detailed Cleared Statement Entries</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Date</th>
+                <th>Cleared Date</th>
                 <th>Project</th>
                 <th>Category</th>
                 <th>Description &amp; Ref</th>
@@ -202,29 +245,80 @@ export function ReportsClient({
                   </td>
                 </tr>
               ) : (
-                scoped.map((t) => (
-                  <tr key={t.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{t.txn_date}</td>
-                    <td>{t.project_id ? projectMap.get(t.project_id)?.name ?? '—' : '—'}</td>
-                    <td>{t.category_id ? categoryMap.get(t.category_id)?.name ?? '—' : '—'}</td>
-                    <td>
-                      {t.description}
-                      {t.reference_no ? ` (${t.reference_no})` : ''}
-                    </td>
-                    <td>{accountMap.get(t.account_id)?.name ?? '—'}</td>
-                    <td className={`${styles.num} ${styles.positive}`}>
-                      {t.txn_type === 'inflow' ? formatPhp(t.amount_cents) : '—'}
-                    </td>
-                    <td className={`${styles.num} ${styles.negative}`}>
-                      {t.txn_type === 'outflow' ? formatPhp(t.amount_cents) : '—'}
-                    </td>
-                  </tr>
-                ))
+                scoped.map((t) => {
+                  const effectiveCleared = getEffectiveClearedDate(t);
+                  return (
+                    <tr key={t.id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <strong>{effectiveCleared}</strong>
+                        {effectiveCleared !== t.txn_date && (
+                          <div className={styles.kpiHint}>Entered {t.txn_date}</div>
+                        )}
+                      </td>
+                      <td>{t.project_id ? projectMap.get(t.project_id)?.name ?? '—' : '—'}</td>
+                      <td>{t.category_id ? categoryMap.get(t.category_id)?.name ?? '—' : '—'}</td>
+                      <td>
+                        {t.description}
+                        {t.reference_no ? ` (${t.reference_no})` : ''}
+                      </td>
+                      <td>{accountMap.get(t.account_id)?.name ?? '—'}</td>
+                      <td className={`${styles.num} ${styles.positive}`}>
+                        {t.txn_type === 'inflow' ? formatPhp(t.amount_cents) : '—'}
+                      </td>
+                      <td className={`${styles.num} ${styles.negative}`}>
+                        {t.txn_type === 'outflow' ? formatPhp(t.amount_cents) : '—'}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </section>
+
+      {scopedTransfers.length > 0 && (
+        <section className={styles.panel}>
+          <div className={styles.panelHead}>
+            <div>
+              <h2>Internal Account Transfers (Separate from Revenue &amp; Expense)</h2>
+              <p className={styles.kpiHint}>
+                {scopedTransfers.length} cleared transfer
+                {scopedTransfers.length === 1 ? '' : 's'} totaling {formatPhp(totalTransfersCents)}{' '}
+                — shown for reconciliation only and excluded from inflows/outflows above.
+              </p>
+            </div>
+          </div>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Cleared Date</th>
+                  <th>From Account</th>
+                  <th>To Account</th>
+                  <th>Description</th>
+                  <th className={styles.num}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scopedTransfers.map((t) => (
+                  <tr key={t.id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{getEffectiveClearedDate(t)}</td>
+                    <td>{accountMap.get(t.account_id)?.name ?? '—'}</td>
+                    <td>
+                      {t.counterpart_account_id
+                        ? accountMap.get(t.counterpart_account_id)?.name ?? '—'
+                        : '—'}
+                    </td>
+                    <td>{t.description}</td>
+                    <td className={styles.num}>{formatPhp(t.amount_cents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }

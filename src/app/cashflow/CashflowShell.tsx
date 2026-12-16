@@ -8,8 +8,8 @@ import styles from './cashflow.module.css';
 
 const baseNav = [
   { href: '/cashflow', label: 'Overview' },
-  { href: '/cashflow/transactions', label: 'Transactions' },
   { href: '/cashflow/projects', label: 'Projects' },
+  { href: '/cashflow/transactions', label: 'Transactions' },
   { href: '/cashflow/accounts', label: 'Accounts' },
   { href: '/cashflow/reports', label: 'Reports' },
   { href: '/cashflow/security', label: 'Security' },
@@ -27,7 +27,7 @@ export function CashflowShell({
   const pathname = usePathname();
   const items =
     profile.role === 'admin'
-      ? [...baseNav, { href: '/cashflow/admin', label: 'Admin & Audit' }]
+      ? [...baseNav, { href: '/cashflow/admin', label: 'Admin' }]
       : baseNav;
 
   return (
@@ -35,11 +35,9 @@ export function CashflowShell({
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
           <Link href="/cashflow" className={styles.portalBrand}>
-            <span className="horse" style={{ height: '36px' }} aria-hidden="true" />
-            <span>
-              PRIME STALLION
-              <small>CASH FLOW MONITOR</small>
-            </span>
+            <span>PRIME STALLION</span>
+            <span className={styles.portalBrandDivider} aria-hidden="true" />
+            <span className={styles.portalBrandSub}>Cash Flow</span>
           </Link>
 
           <nav className={styles.navTabs} aria-label="Cash flow navigation">
@@ -66,7 +64,7 @@ export function CashflowShell({
               <strong>{profile.full_name}</strong>
               <span className={styles.rolePill}>
                 {profile.role}
-                {mfaEnrolled ? ' · 2FA ON' : ''}
+                {mfaEnrolled ? ' · 2FA' : ''}
               </span>
             </div>
             <form action={logoutAction}>

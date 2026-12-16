@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { escapeCsvCell, formatPhp } from '@/domain/cashflow';
+import { escapeCsvCell, formatPhp, getEffectiveClearedDate } from '@/domain/cashflow';
 import { getCashflowSession } from '@/lib/cashflow/auth';
 import { getCashflowDataset } from '@/lib/cashflow/dal';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
   const from = request.nextUrl.searchParams.get('from')?.trim() ?? '';
   const to = request.nextUrl.searchParams.get('to')?.trim() ?? '';
   const project = request.nextUrl.searchParams.get('project')?.trim() ?? '';
+  const scope = request.nextUrl.searchParams.get('scope')?.trim() ?? 'all'; // 'cleared' matches Statement PDF (A13)
 
   const data = await getCashflowDataset('/cashflow/reports');
   const accountMap = new Map(data.accounts.map((a) => [a.id, a.name]));
@@ -22,15 +23,19 @@ export async function GET(request: NextRequest) {
   const categoryMap = new Map(data.categories.map((c) => [c.id, c.name]));
 
   const rows = data.transactions.filter((t) => {
-    if (from && t.txn_date < from) return false;
-    if (to && t.txn_date > to) return false;
+    if (scope === 'cleared' && t.status !== 'cleared') return false;
+    const effectiveDate = t.status === 'cleared' ? getEffectiveClearedDate(t) : t.txn_date;
+    if (from && effectiveDate < from) return false;
+    if (to && effectiveDate > to) return false;
     if (project && project !== 'all' && t.project_id !== project) return false;
     return true;
   });
 
   const headers = [
-    'Date',
+    'Entry Date',
+    'Cleared Date',
     'Due Date',
+    'Expected Date',
     'Type',
     'Status',
     'Project',
@@ -41,17 +46,22 @@ export async function GET(request: NextRequest) {
     'Reference No',
     'Counterparty',
     'Description',
-    'Amount (PHP)',
+    'Inflow (PHP)',
+    'Outflow (PHP)',
+    'Internal Transfer (PHP)',
     'Amount (Centavos)',
     'Void Reason',
   ];
 
   const lines = [
     headers.map(escapeCsvCell).join(','),
-    ...rows.map((t) =>
-      [
+    ...rows.map((t) => {
+      const formattedAmount = formatPhp(t.amount_cents).replaceAll('₱', '');
+      return [
         t.txn_date,
+        t.status === 'cleared' ? getEffectiveClearedDate(t) : '',
         t.due_date ?? '',
+        t.expected_date ?? '',
         t.txn_type,
         t.status,
         t.project_id ? projectMap.get(t.project_id) ?? '' : '',
@@ -62,16 +72,17 @@ export async function GET(request: NextRequest) {
         t.reference_no,
         t.counterparty,
         t.description,
-        formatPhp(t.amount_cents).replaceAll('₱', ''),
+        t.txn_type === 'inflow' ? formattedAmount : '',
+        t.txn_type === 'outflow' ? formattedAmount : '',
+        t.txn_type === 'transfer' ? formattedAmount : '',
         String(t.amount_cents),
         t.void_reason ?? '',
       ]
         .map(escapeCsvCell)
-        .join(','),
-    ),
+        .join(',');
+    }),
   ];
 
-  // Record export in immutable audit_logs
   const supabase = await createSupabaseServerClient();
   if (supabase) {
     await supabase.from('audit_logs').insert({
@@ -79,7 +90,7 @@ export async function GET(request: NextRequest) {
       action: 'export',
       entity_table: 'transactions',
       entity_id: `csv:${from || 'all'}:${to || 'all'}`,
-      after_data: { row_count: rows.length, project: project || 'all' },
+      after_data: { row_count: rows.length, project: project || 'all', scope },
     });
   }
 
