@@ -52,7 +52,15 @@ function isInternalPortalRoute(pathname: string) {
     pathname === '/me' ||
     pathname.startsWith('/me/') ||
     pathname === '/daily-reports' ||
-    pathname.startsWith('/daily-reports/')
+    pathname.startsWith('/daily-reports/') ||
+    pathname === '/after-sales' ||
+    pathname.startsWith('/after-sales/') ||
+    pathname === '/service' ||
+    pathname.startsWith('/service/') ||
+    pathname === '/client' ||
+    pathname.startsWith('/client/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/')
   );
 }
 

@@ -124,7 +124,7 @@ function makeOpenItem(
 // ROUTE ISOLATION, AUTH PROTECTION & ACCESSIBILITY
 // ============================================================================
 
-test('login, portal, cashflow, estimates, quotations, pm, quantities, procurement, inventory, attendance, payroll, me, and daily-reports routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
+test('login, portal, cashflow, estimates, quotations, pm, quantities, procurement, inventory, attendance, payroll, me, daily-reports, after-sales, service, client, and admin routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
   page,
   request,
 }) => {
@@ -132,7 +132,7 @@ test('login, portal, cashflow, estimates, quotations, pm, quantities, procuremen
     await page.goto(route);
     const badLinks = await page
       .locator(
-        'a[href*="/login"], a[href*="/portal"], a[href*="/cashflow"], a[href*="/estimates"], a[href*="/quotations"], a[href*="/pm"], a[href*="/quantities"], a[href*="/procurement"], a[href*="/inventory"], a[href*="/attendance"], a[href*="/payroll"], a[href*="/me/"], a[href*="/daily-reports"]',
+        'a[href*="/login"], a[href*="/portal"], a[href*="/cashflow"], a[href*="/estimates"], a[href*="/quotations"], a[href*="/pm"], a[href*="/quantities"], a[href*="/procurement"], a[href*="/inventory"], a[href*="/attendance"], a[href*="/payroll"], a[href*="/me/"], a[href*="/daily-reports"], a[href*="/after-sales"], a[href*="/service/"], a[href*="/client"], a[href*="/admin/"]',
       )
       .count();
     expect(badLinks, route).toBe(0);
@@ -140,11 +140,11 @@ test('login, portal, cashflow, estimates, quotations, pm, quantities, procuremen
 
   const robots = await request.get('/robots.txt');
   const robotsText = await robots.text();
-  expect(robotsText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement|\/inventory|\/attendance|\/payroll|\/me\/|\/daily-reports/i);
+  expect(robotsText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement|\/inventory|\/attendance|\/payroll|\/me\/|\/daily-reports|\/after-sales|\/service\/|\/client|\/admin\//i);
 
   const sitemap = await request.get('/sitemap.xml');
   const sitemapText = await sitemap.text();
-  expect(sitemapText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement|\/inventory|\/attendance|\/payroll|\/me\/|\/daily-reports/i);
+  expect(sitemapText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement|\/inventory|\/attendance|\/payroll|\/me\/|\/daily-reports|\/after-sales|\/service\/|\/client|\/admin\//i);
 });
 
 test('unauthenticated requests to all /cashflow routes (including v2 project wizard & workspace) and APIs are blocked', async ({

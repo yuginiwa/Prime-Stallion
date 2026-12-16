@@ -46,6 +46,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 14. Then run [`supabase/migrations/013_daily_reports_schema.sql`](./supabase/migrations/013_daily_reports_schema.sql) in **SQL Editor**:
     - Creates the private **Daily Construction Reports (Site Diary)** tables (`dcr_slots`, `dcr_reports`, `dcr_work_claims`, `dcr_progress_movements`, `dcr_events_actions`, `dcr_evidence`, `dcr_client_releases`, and immutable `dcr_audit_events`).
     - Adds atomic row-locked verification RPC `public.dcr_decide_work_claim` (enforcing idempotent `movement_key`, self-approval block, rework zero-quantity guard, approved-scope ceiling, missing-mapping & pending-photo holds, signed post-acceptance corrections, and automatic `superseded_needs_reissue` flagging on released client updates), strict zero-`anon` RLS, and **zero pre-loaded sample data**.
+15. Then run [`supabase/migrations/014_warranty_client_portal_schema.sql`](./supabase/migrations/014_warranty_client_portal_schema.sql) in **SQL Editor**:
+    - Creates the private **Warranty, After-Sales & Client Portal** tables (`cp_memberships`, `as_handover_packs`, `as_warranty_components`, `as_cases`, `as_case_issues`, `as_work_orders`, `cp_releases`, `cp_decisions`, `cp_decision_responses`, `cp_payment_proofs`, `cp_messages`, `as_evidence`, and immutable `as_audit_events`).
+    - Adds atomic appointment slot reservation RPC `public.as_book_appointment_slot` (preventing double-booking per W07), distinct second-reviewer dispute constraint (W13), strict unit-scoped and billing-grant RLS (`cp_has_unit_access`, `cp_has_billing_access`) with zero `anon` privileges, and **zero pre-loaded sample data**.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

@@ -185,6 +185,12 @@ export default async function PmProjectOverviewPage({ params }: Props) {
             <Link href={`/daily-reports?project=${detail.cf.id}`} className={styles.btnOutline}>
               Daily Reports ›
             </Link>
+            <Link href={`/after-sales?project=${detail.cf.id}`} className={styles.btnOutline}>
+              Warranty &amp; After-Sales ›
+            </Link>
+            <Link href={`/admin/client-access?project=${detail.cf.id}`} className={styles.btnOutline}>
+              Client Portal Access ›
+            </Link>
           </div>
         </section>
       </div>
