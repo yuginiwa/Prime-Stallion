@@ -26,10 +26,15 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
+function isInternalFinanceRoute(pathname: string) {
+  return pathname === '/login' || pathname === '/cashflow' || pathname.startsWith('/cashflow/');
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
 
+  const hidden = isInternalFinanceRoute(pathname);
   const isHome = pathname === '/';
 
   useEffect(() => {
@@ -40,6 +45,8 @@ export function SiteHeader() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [expanded]);
+
+  if (hidden) return null;
 
   const isCurrent = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
@@ -83,6 +90,9 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const pathname = usePathname();
+  if (isInternalFinanceRoute(pathname)) return null;
+
   return (
     <footer>
       <div className="wrap">
