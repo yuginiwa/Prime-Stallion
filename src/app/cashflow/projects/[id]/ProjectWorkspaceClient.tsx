@@ -42,6 +42,7 @@ export function ProjectWorkspaceClient({
   allTransactions,
   drafts,
   todayIso,
+  linkedPmProjectId = null,
 }: {
   role: UserRole;
   project: ProjectCashPosition;
@@ -54,6 +55,7 @@ export function ProjectWorkspaceClient({
   allTransactions: TransactionRow[];
   drafts: TransactionDraftRow[];
   todayIso: string;
+  linkedPmProjectId?: string | null;
 }) {
   const router = useRouter();
   const canWrite = (role === 'admin' || role === 'encoder') && !project.is_archived;
@@ -131,6 +133,11 @@ export function ProjectWorkspaceClient({
         </div>
 
         <div className={styles.filters}>
+          {linkedPmProjectId && (
+            <Link href={`/pm/${linkedPmProjectId}`} className={styles.btnOutline}>
+              View operations ›
+            </Link>
+          )}
           <Link
             href={`/cashflow/transactions?project=${project.id}`}
             className={styles.btnOutline}

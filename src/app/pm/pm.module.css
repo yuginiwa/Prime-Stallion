@@ -1,0 +1,178 @@
+/* Additional PM visual components matching Mockups 01–04 */
+
+.progressBarWrap {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: #e6e4dc;
+  overflow: visible;
+  min-width: 110px;
+}
+
+.progressFillGreen {
+  height: 100%;
+  border-radius: 5px;
+  background: #146c43;
+}
+
+.progressFillRisk {
+  height: 100%;
+  border-radius: 5px;
+  background: #8a5612;
+}
+
+/* Black tick marking planned progress (Mockup 01) */
+.plannedTick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2.5px;
+  background: #111210;
+  border-radius: 2px;
+}
+
+.attentionList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.attentionRow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1.8fr) minmax(100px, 0.8fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #eceae2;
+  font-size: 0.9rem;
+}
+
+.attentionRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.dueTag {
+  font-weight: 700;
+  color: #8a5612;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.subNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #d6d4cb;
+  border-radius: 8px;
+}
+
+.subNavLink {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #5b5a52;
+  text-decoration: none;
+}
+
+.subNavLink:hover {
+  background: #f3f1ea;
+  color: #111210;
+}
+
+.subNavLinkActive {
+  background: #111210;
+  color: #dfbd77;
+}
+
+.ganttWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ganttLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.8rem;
+  color: #5b5a52;
+}
+
+.legendDot {
+  display: inline-block;
+  width: 14px;
+  height: 7px;
+  border-radius: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.diaryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.foremanPair {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.phoneCard {
+  background: #ffffff;
+  border: 2px solid #111210;
+  border-radius: 22px;
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.segBar {
+  display: flex;
+  height: 12px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #e6e4dc;
+  gap: 2px;
+}
+
+.segDark { background: #111210; }
+.segGold { background: #dfbd77; }
+
+.stillDueBox {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #edf1f7;
+  color: #1d3b66;
+  font-weight: 700;
+}
+
+@media (max-width: 1020px) {
+  .diaryGrid,
+  .foremanPair {
+    grid-template-columns: 1fr;
+  }
+
+  .foremanPair {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .attentionRow {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

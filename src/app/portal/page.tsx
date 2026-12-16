@@ -21,9 +21,12 @@ export default async function InternalToolsHubPage() {
   let totalQuotationsCount = 0;
   let reviewQuotationsCount = 0;
   let quotationsReady = false;
+  let activePmSitesCount = 0;
+  let pmPendingReportsCount = 0;
+  let pmReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes, qtnRes] = await Promise.all([
+    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes] = await Promise.all([
       supabase
         .from('cf_projects')
         .select('id, status, is_archived')
@@ -37,6 +40,14 @@ export default async function InternalToolsHubPage() {
         .from('qtn_quotations')
         .select('id, latest_status')
         .eq('is_archived', false),
+      supabase
+        .from('pm_projects')
+        .select('id, operational_stage')
+        .in('operational_stage', ['active', 'for_turnover', 'planned']),
+      supabase
+        .from('pm_report_lines')
+        .select('id')
+        .eq('status', 'pending_review'),
     ]);
 
     if (!projRes.error && projRes.data) {
@@ -60,6 +71,11 @@ export default async function InternalToolsHubPage() {
       reviewQuotationsCount = qtnRes.data.filter(
         (q) => q.latest_status === 'in_review',
       ).length;
+    }
+    if (!pmRes.error && pmRes.data) {
+      pmReady = true;
+      activePmSitesCount = pmRes.data.length;
+      pmPendingReportsCount = pmRepRes.data?.length ?? 0;
     }
   }
 
@@ -203,6 +219,40 @@ export default async function InternalToolsHubPage() {
                 </div>
                 <span className={styles.toolAction}>
                   <span>Open Quotations</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/pm" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Project Management</h2>
+                  <span className={styles.toolBadge}>Site Operations</span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Connect signed scope to site schedules &amp; Gantt forecasts, mobile daily site
+                  diaries, engineer quantity verification, material deliveries, cost overrun review,
+                  billing evidence, and turnover punch lists.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {pmReady ? (
+                    <>
+                      <span>
+                        Active sites: <strong>{activePmSitesCount}</strong>
+                      </span>
+                      <span>
+                        Reports to review: <strong>{pmPendingReportsCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Operations console ready · Run migration 006 to persist sites</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Project Management</span>
                   <span aria-hidden="true">→</span>
                 </span>
               </div>

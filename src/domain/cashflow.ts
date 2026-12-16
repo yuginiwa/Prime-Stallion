@@ -344,12 +344,14 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
     trimmed === '/estimates' ||
     trimmed.startsWith('/estimates/') ||
     trimmed === '/quotations' ||
-    trimmed.startsWith('/quotations/');
+    trimmed.startsWith('/quotations/') ||
+    trimmed === '/pm' ||
+    trimmed.startsWith('/pm/');
   if (!allowedPrefix) return '/portal';
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
     return '/portal';
   }
-  if (!/^\/(?:portal|cashflow|estimates|quotations)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  if (!/^\/(?:portal|cashflow|estimates|quotations|pm)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     return '/portal';
   }
   return trimmed;

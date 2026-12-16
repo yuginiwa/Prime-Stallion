@@ -6,6 +6,7 @@ import {
 } from '@/domain/cashflow';
 import { requireCashflowSession } from '@/lib/cashflow/auth';
 import { getCashflowDataset } from '@/lib/cashflow/dal';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ProjectWorkspaceClient } from './ProjectWorkspaceClient';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,19 @@ export default async function ProjectWorkspacePage({ params }: Props) {
   const projectOpenItems = allOpenItems.filter((item) => item.project_id === id);
   const projectTransactions = data.transactions.filter((t) => t.project_id === id);
 
+  let linkedPmProjectId: string | null = null;
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const pmRes = await supabase
+      .from('pm_projects')
+      .select('id')
+      .eq('cf_project_id', id)
+      .maybeSingle<{ id: string }>();
+    if (!pmRes.error && pmRes.data?.id) {
+      linkedPmProjectId = pmRes.data.id;
+    }
+  }
+
   return (
     <ProjectWorkspaceClient
       role={session.profile.role}
@@ -53,6 +67,7 @@ export default async function ProjectWorkspacePage({ params }: Props) {
       allTransactions={data.transactions}
       drafts={data.drafts}
       todayIso={data.todayIso}
+      linkedPmProjectId={linkedPmProjectId}
     />
   );
 }

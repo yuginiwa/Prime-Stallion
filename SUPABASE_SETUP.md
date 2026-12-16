@@ -24,6 +24,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 6. Then run [`supabase/migrations/005_quotations_schema.sql`](./supabase/migrations/005_quotations_schema.sql) in **SQL Editor**:
    - Creates the private **Quotation Generator** tables (`qtn_templates`, `qtn_quotations`, `qtn_revisions`, `qtn_lines`, `qtn_milestones`, `qtn_events`, `qtn_files`) with optimistic concurrency (`version_lock`), approval content hashing, immutable delete triggers, restricted-lead RLS (`qtn_can_access_quotation`), and private `quotation-files` storage bucket.
    - Seeds the reusable **Residential New Build** and **External Works** proposal templates.
+7. Then run [`supabase/migrations/006_project_management_schema.sql`](./supabase/migrations/006_project_management_schema.sql) in **SQL Editor**:
+   - Creates the private **Project Management** tables (`pm_projects`, `pm_memberships`, `pm_tasks`, `pm_daily_reports`, `pm_report_lines`, `pm_issues`, `pm_materials`, `pm_drawings`, `pm_change_orders`, `pm_milestones`, `pm_punch_items`, `pm_client_updates`) linked 1:1 with `cf_projects` without duplicating or altering Cash Flow balances.
+   - Adds the atomic `public.pm_verify_report_line` RPC (row-locked quantity verification with over-scope protection), site-level RLS via `public.pm_can_access_project`, and private `pm-files` storage bucket (5 MB limit; JPEG, PNG, WebP, PDF).
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

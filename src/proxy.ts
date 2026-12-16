@@ -22,11 +22,14 @@ export async function proxy(request: NextRequest) {
     pathname === '/estimates' ||
     pathname.startsWith('/estimates/') ||
     pathname === '/quotations' ||
-    pathname.startsWith('/quotations/');
+    pathname.startsWith('/quotations/') ||
+    pathname === '/pm' ||
+    pathname.startsWith('/pm/');
   const isPrivateApi =
     pathname.startsWith('/api/cashflow') ||
     pathname.startsWith('/api/estimates') ||
-    pathname.startsWith('/api/quotations');
+    pathname.startsWith('/api/quotations') ||
+    pathname.startsWith('/api/pm');
   const isLoginPage = pathname === '/login';
 
   const config = getSupabaseConfig();
@@ -108,5 +111,7 @@ export const config = {
     '/api/estimates/:path*',
     '/quotations/:path*',
     '/api/quotations/:path*',
+    '/pm/:path*',
+    '/api/pm/:path*',
   ],
 };
