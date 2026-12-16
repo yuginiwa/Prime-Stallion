@@ -173,6 +173,9 @@ export default async function PmProjectOverviewPage({ params }: Props) {
             <Link href={`/quantities?project=${detail.cf.id}`} className={styles.btnOutline}>
               BOQ &amp; BOM ›
             </Link>
+            <Link href={`/procurement?project=${detail.cf.id}`} className={styles.btnOutline}>
+              Procurement ›
+            </Link>
           </div>
         </section>
       </div>

@@ -351,12 +351,14 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
     trimmed === '/pm' ||
     trimmed.startsWith('/pm/') ||
     trimmed === '/quantities' ||
-    trimmed.startsWith('/quantities/');
+    trimmed.startsWith('/quantities/') ||
+    trimmed === '/procurement' ||
+    trimmed.startsWith('/procurement/');
   if (!allowedPrefix) return '/portal';
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
     return '/portal';
   }
-  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities|procurement)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     return '/portal';
   }
   return trimmed;

@@ -33,6 +33,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 9. Then run [`supabase/migrations/008_cashflow_documents_schema.sql`](./supabase/migrations/008_cashflow_documents_schema.sql) in **SQL Editor**:
    - Adds permanent `TX-000001` entry references (`transactions.entry_ref`), multi-file `transaction_documents` (supporting **Cloudflare R2** + **Supabase legacy fallback**), `transaction_proof_exceptions`, and append-only `document_audit_events`.
    - Adds fine-grained Viewer permissions (`can_view_sensitive_docs`, `can_export_doc_packs`) on `user_profiles`, atomic concurrent sequence & SHA-256 duplicate guard RPC `public.cf_register_transaction_document`, and idempotent legacy receipt backfill keeping existing stored files in place.
+10. Then run [`supabase/migrations/009_procurement_schema.sql`](./supabase/migrations/009_procurement_schema.sql) in **SQL Editor**:
+    - Creates the private **Procurement Management** tables (`proc_suppliers`, `proc_requests`, `proc_request_lines`, `proc_rfqs`, `proc_offers`, `proc_orders`, `proc_order_lines`, `proc_goods_receipts`, `proc_goods_receipt_lines`, `proc_invoices`, and immutable `proc_audit_events`).
+    - Adds atomic mobile receiving RPC `public.proc_post_goods_receipt` (idempotent `submission_key` + over-delivery guard, zero automatic cash or PM accomplishment postings), strict RLS, and illustrative Supplier A/B/C seed entries matching the Silang Residence pilot.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

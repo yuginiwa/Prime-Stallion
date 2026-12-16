@@ -124,7 +124,7 @@ function makeOpenItem(
 // ROUTE ISOLATION, AUTH PROTECTION & ACCESSIBILITY
 // ============================================================================
 
-test('login, portal, cashflow, estimates, quotations, pm, and quantities routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
+test('login, portal, cashflow, estimates, quotations, pm, quantities, and procurement routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
   page,
   request,
 }) => {
@@ -132,7 +132,7 @@ test('login, portal, cashflow, estimates, quotations, pm, and quantities routes 
     await page.goto(route);
     const badLinks = await page
       .locator(
-        'a[href*="/login"], a[href*="/portal"], a[href*="/cashflow"], a[href*="/estimates"], a[href*="/quotations"], a[href*="/pm"], a[href*="/quantities"]',
+        'a[href*="/login"], a[href*="/portal"], a[href*="/cashflow"], a[href*="/estimates"], a[href*="/quotations"], a[href*="/pm"], a[href*="/quantities"], a[href*="/procurement"]',
       )
       .count();
     expect(badLinks, route).toBe(0);
@@ -140,11 +140,11 @@ test('login, portal, cashflow, estimates, quotations, pm, and quantities routes 
 
   const robots = await request.get('/robots.txt');
   const robotsText = await robots.text();
-  expect(robotsText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities/i);
+  expect(robotsText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement/i);
 
   const sitemap = await request.get('/sitemap.xml');
   const sitemapText = await sitemap.text();
-  expect(sitemapText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities/i);
+  expect(sitemapText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates|\/quotations|\/pm|\/quantities|\/procurement/i);
 });
 
 test('unauthenticated requests to all /cashflow routes (including v2 project wizard & workspace) and APIs are blocked', async ({
@@ -242,6 +242,7 @@ test('centavo parser, formatter, redirect sanitizer, and CSV formula neutralizer
   expect(sanitizeNextPath('/quotations/new')).toBe('/quotations/new');
   expect(sanitizeNextPath('/pm/new')).toBe('/pm/new');
   expect(sanitizeNextPath('/quantities/new')).toBe('/quantities/new');
+  expect(sanitizeNextPath('/procurement/receiving')).toBe('/procurement/receiving');
   expect(sanitizeNextPath('https://evil.com')).toBe('/portal');
   expect(sanitizeNextPath('//evil.com/cashflow')).toBe('/portal');
   expect(sanitizeNextPath('/about')).toBe('/portal');

@@ -27,35 +27,47 @@ export default async function InternalToolsHubPage() {
   let totalQtySetsCount = 0;
   let reviewQtySetsCount = 0;
   let qtyReady = false;
+  let openProcRequestsCount = 0;
+  let openProcOrdersCount = 0;
+  let procReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes] = await Promise.all([
-      supabase
-        .from('cf_projects')
-        .select('id, status, is_archived')
-        .eq('status', 'active'),
-      supabase.from('accounts').select('id').eq('is_archived', false),
-      supabase
-        .from('est_estimates')
-        .select('id, latest_status')
-        .eq('is_archived', false),
-      supabase
-        .from('qtn_quotations')
-        .select('id, latest_status')
-        .eq('is_archived', false),
-      supabase
-        .from('pm_projects')
-        .select('id, operational_stage')
-        .in('operational_stage', ['active', 'for_turnover', 'planned']),
-      supabase
-        .from('pm_report_lines')
-        .select('id')
-        .eq('status', 'pending_review'),
-      supabase
-        .from('qty_sets')
-        .select('id, latest_status')
-        .eq('is_archived', false),
-    ]);
+    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes, prRes, poRes] =
+      await Promise.all([
+        supabase
+          .from('cf_projects')
+          .select('id, status, is_archived')
+          .eq('status', 'active'),
+        supabase.from('accounts').select('id').eq('is_archived', false),
+        supabase
+          .from('est_estimates')
+          .select('id, latest_status')
+          .eq('is_archived', false),
+        supabase
+          .from('qtn_quotations')
+          .select('id, latest_status')
+          .eq('is_archived', false),
+        supabase
+          .from('pm_projects')
+          .select('id, operational_stage')
+          .in('operational_stage', ['active', 'for_turnover', 'planned']),
+        supabase
+          .from('pm_report_lines')
+          .select('id')
+          .eq('status', 'pending_review'),
+        supabase
+          .from('qty_sets')
+          .select('id, latest_status')
+          .eq('is_archived', false),
+        supabase
+          .from('proc_requests')
+          .select('id, status')
+          .in('status', ['draft', 'submitted', 'approved', 'partially_ordered']),
+        supabase
+          .from('proc_orders')
+          .select('id, status')
+          .in('status', ['awaiting_approval', 'approved', 'issued', 'acknowledged']),
+      ]);
 
     if (!projRes.error && projRes.data) {
       activeProjectsCount = projRes.data.filter(
@@ -90,6 +102,11 @@ export default async function InternalToolsHubPage() {
       reviewQtySetsCount = qtyRes.data.filter(
         (q) => q.latest_status === 'in_review',
       ).length;
+    }
+    if (!prRes.error && prRes.data) {
+      procReady = true;
+      openProcRequestsCount = prRes.data.length;
+      openProcOrdersCount = poRes.data?.length ?? 0;
     }
   }
 
@@ -303,6 +320,40 @@ export default async function InternalToolsHubPage() {
                 </div>
                 <span className={styles.toolAction}>
                   <span>Open BOQ &amp; BOM</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/procurement" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Procurement Management</h2>
+                  <span className={styles.toolBadge}>Buying &amp; Receiving</span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Convert BOM requests into comparable supplier RFQs, approve Purchase Orders (A4
+                  PDF), receive partial deliveries on mobile, run three-way invoice matches, and
+                  sync clean commitments to Cash Flow.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {procReady ? (
+                    <>
+                      <span>
+                        Open requests: <strong>{openProcRequestsCount}</strong>
+                      </span>
+                      <span>
+                        Active orders: <strong>{openProcOrdersCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Procurement console ready · Run migration 009 to persist orders</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Procurement</span>
                   <span aria-hidden="true">→</span>
                 </span>
               </div>
