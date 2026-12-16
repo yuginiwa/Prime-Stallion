@@ -36,6 +36,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 10. Then run [`supabase/migrations/009_procurement_schema.sql`](./supabase/migrations/009_procurement_schema.sql) in **SQL Editor**:
     - Creates the private **Procurement Management** tables (`proc_suppliers`, `proc_requests`, `proc_request_lines`, `proc_rfqs`, `proc_offers`, `proc_orders`, `proc_order_lines`, `proc_goods_receipts`, `proc_goods_receipt_lines`, `proc_invoices`, and immutable `proc_audit_events`).
     - Adds atomic mobile receiving RPC `public.proc_post_goods_receipt` (idempotent `submission_key` + over-delivery guard, zero automatic cash or PM accomplishment postings), strict RLS, and illustrative Supplier A/B/C seed entries matching the Silang Residence pilot.
+11. Then run [`supabase/migrations/010_inventory_schema.sql`](./supabase/migrations/010_inventory_schema.sql) in **SQL Editor**:
+    - Creates the private **Inventory Management** tables (`inv_locations`, `inv_items`, `inv_stock_balances`, `inv_demands`, `inv_reservations`, `inv_movements`, `inv_transfers`, `inv_tools`, `inv_tool_events`, `inv_counts`, and immutable `inv_audit_events`).
+    - Adds atomic `FOR UPDATE` row-locked RPCs `public.inv_post_movement` (cutover duplicate guard, idempotent `submission_key`, concurrent last-box lock, direct issue, damaged return hold, shade/pack verification) and `public.inv_checkout_tool` (single-custodian lock & inspection-hold block), strict zero-`anon` RLS, and base Silang/Carmona/Main Warehouse locations + FIN-01 catalog items.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

@@ -30,9 +30,12 @@ export default async function InternalToolsHubPage() {
   let openProcRequestsCount = 0;
   let openProcOrdersCount = 0;
   let procReady = false;
+  let invTrackedItemsCount = 0;
+  let invToolsOutCount = 0;
+  let invReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes, prRes, poRes] =
+    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes, prRes, poRes, invItemRes, invToolRes] =
       await Promise.all([
         supabase
           .from('cf_projects')
@@ -67,6 +70,11 @@ export default async function InternalToolsHubPage() {
           .from('proc_orders')
           .select('id, status')
           .in('status', ['awaiting_approval', 'approved', 'issued', 'acknowledged']),
+        supabase.from('inv_items').select('id').eq('is_active', true),
+        supabase
+          .from('inv_tools')
+          .select('id, status')
+          .in('status', ['checked_out', 'under_inspection', 'missing']),
       ]);
 
     if (!projRes.error && projRes.data) {
@@ -107,6 +115,11 @@ export default async function InternalToolsHubPage() {
       procReady = true;
       openProcRequestsCount = prRes.data.length;
       openProcOrdersCount = poRes.data?.length ?? 0;
+    }
+    if (!invItemRes.error && invItemRes.data) {
+      invReady = true;
+      invTrackedItemsCount = invItemRes.data.length;
+      invToolsOutCount = invToolRes.data?.length ?? 0;
     }
   }
 
@@ -358,6 +371,42 @@ export default async function InternalToolsHubPage() {
                 </span>
               </div>
             </Link>
+
+            <Link href="/inventory" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Inventory Management</h2>
+                  <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
+                    Stock &amp; Tools
+                  </span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Track site store and warehouse balances by lot, reserve stock to tasks, issue and
+                  return materials on mobile, manage inter-site transfers, tool custody, and blind
+                  physical counts.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {invReady ? (
+                    <>
+                      <span>
+                        Materials tracked: <strong>{invTrackedItemsCount}</strong>
+                      </span>
+                      <span>
+                        Tools out / held: <strong>{invToolsOutCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Inventory console ready · Run migration 010 to persist stock</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Inventory</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
           </div>
         </section>
 
@@ -412,6 +461,19 @@ export default async function InternalToolsHubPage() {
                 <p className={styles.utilityDesc}>
                   Manage approved material specifications, pack sizes, waste factors, supplier
                   quotes with expiry dates, and trade templates.
+                </p>
+              </Link>
+            )}
+
+            {isAdmin && (
+              <Link href="/inventory/settings" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>Inventory Locations &amp; Catalog</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Configure warehouses, site stores, material pack conversions, ownership controls,
+                  and minimum stock thresholds.
                 </p>
               </Link>
             )}

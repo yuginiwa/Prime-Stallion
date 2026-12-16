@@ -1,0 +1,378 @@
+/* Inventory visual components matching Concepts 01–05 */
+
+.goldBanner {
+  background: #fbf3e0;
+  border: 1px solid #ead4a0;
+  border-radius: 12px;
+  padding: 18px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.goldBanner h3 {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #8a5612;
+}
+
+.goldBanner p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #3f3d36;
+  line-height: 1.5;
+}
+
+.goldBannerSub {
+  color: #6a675c !important;
+  font-size: 0.84rem !important;
+  margin-top: 2px !important;
+}
+
+/* Concept 02: 3-card mobile workflow frames */
+.phoneGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.phoneCard {
+  background: #ffffff;
+  border: 3px solid #1b1c19;
+  border-radius: 24px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 8px 24px rgba(17, 18, 16, 0.06);
+}
+
+.phoneTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.phoneRole {
+  color: #5b5a52;
+}
+
+.phoneProj {
+  color: #1c4e80;
+  font-weight: 800;
+}
+
+.phoneTitle {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #111210;
+}
+
+.phoneSummaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid #eceae2;
+  font-size: 0.88rem;
+}
+
+.phoneSummaryRow span {
+  color: #5b5a52;
+}
+
+.phoneSummaryRow strong {
+  color: #111210;
+  font-variant-numeric: tabular-nums;
+}
+
+.phoneInfoSlate {
+  background: #eff2f6;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+}
+
+.phoneInfoSlate strong {
+  color: #1c4e80;
+}
+
+.phoneInfoGreen {
+  background: #e9f5ee;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: #165e3a;
+}
+
+.phoneInfoGreen strong {
+  font-size: 0.96rem;
+}
+
+.phoneInfoWarn {
+  background: #fbf3e0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: #7c4d0f;
+}
+
+.goldCta {
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  background: #e0be75;
+  color: #141513;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 12px 16px;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.goldCta:hover {
+  background: #d5af60;
+}
+
+.goldCta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Concept 03: Horizontal stacked conservation bar chart */
+.stackChart {
+  display: grid;
+  gap: 16px;
+}
+
+.stackLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 0.82rem;
+  color: #4b4a43;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.swatchDark {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #141513;
+  display: inline-block;
+}
+
+.swatchGold {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #e0be75;
+  display: inline-block;
+}
+
+.swatchGreen {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #137345;
+  display: inline-block;
+}
+
+.stackRow {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.stackLabel {
+  font-size: 0.88rem;
+  color: #3f3e38;
+}
+
+.stackLabelBold {
+  font-weight: 800;
+  color: #111210;
+}
+
+.stackTrack {
+  display: flex;
+  gap: 4px;
+  height: 36px;
+  width: 100%;
+}
+
+.segDark {
+  background: #141513;
+  color: #f7f5ef;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 26px;
+}
+
+.segGold {
+  background: #e0be75;
+  color: #141513;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 24px;
+}
+
+.segGreen {
+  background: #137345;
+  color: #ffffff;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 26px;
+}
+
+/* Concept 04 & 05: Split panels */
+.splitPane {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.historyBox {
+  background: #f0f3f7;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.historyBox h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #1c4e80;
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: #3a3933;
+}
+
+.historyDate {
+  color: #5b5a52;
+  font-weight: 600;
+}
+
+.overduePill {
+  background: #fdecec;
+  color: #b42318;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.queueGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.queueMini {
+  background: #ffffff;
+  border: 1px solid #d6d4cb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-decoration: none;
+  color: inherit;
+  display: grid;
+  gap: 4px;
+}
+
+.queueMini:hover {
+  border-color: #9e8a5c;
+}
+
+.queueMiniLabel {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b685d;
+  font-weight: 700;
+}
+
+.queueMiniVal {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #111210;
+  font-variant-numeric: tabular-nums;
+}
+
+.queueMiniHint {
+  font-size: 0.78rem;
+  color: #5b5a52;
+}
+
+.syncBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fbf3e0;
+  border: 1px solid #e0be75;
+  color: #8a5612;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1024px) {
+  .phoneGrid,
+  .splitPane,
+  .queueGrid {
+    grid-template-columns: 1fr;
+  }
+  .stackRow {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
