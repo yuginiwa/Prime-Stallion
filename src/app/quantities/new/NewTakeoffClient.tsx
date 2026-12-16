@@ -10,11 +10,11 @@ const initialResult: QtyActionResult = { ok: false, message: '' };
 
 export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardDataset }) {
   const router = useRouter();
-  const [sourceMode, setSourceMode] = useState<string>('pilot_silang');
+  const [sourceMode, setSourceMode] = useState<string>('template');
   const [selectedCfId, setSelectedCfId] = useState<string>('');
-  const [projectName, setProjectName] = useState('Silang Residence');
-  const [projectCode, setProjectCode] = useState('PS-026');
-  const [title, setTitle] = useState('Floor finishes — Silang Residence');
+  const [projectName, setProjectName] = useState('');
+  const [projectCode, setProjectCode] = useState('');
+  const [title, setTitle] = useState('');
 
   const [state, action, pending] = useActionState(createQuantitySetAction, initialResult);
 
@@ -30,8 +30,8 @@ export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardData
         <div>
           <h1>New BOQ &amp; BOM Takeoff</h1>
           <p className={styles.pageSub}>
-            Start from the Silang Residence Floor Finishes Pilot (pre-loaded with Concepts 01–04),
-            an approved trade template, a linked project/quotation/estimate, or a structured CSV
+            Start a fresh measured BOQ &amp; BOM package from a trade template, a linked
+            project/quotation/estimate, preliminary area reference, or structured CSV room
             measurement import.
           </p>
         </div>
@@ -57,20 +57,9 @@ export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardData
             <select
               name="source_mode"
               value={sourceMode}
-              onChange={(e) => {
-                const v = e.target.value;
-                setSourceMode(v);
-                if (v === 'pilot_silang') {
-                  setProjectName('Silang Residence');
-                  setProjectCode('PS-026');
-                  setTitle('Floor finishes — Silang Residence');
-                }
-              }}
+              onChange={(e) => setSourceMode(e.target.value)}
             >
-              <option value="pilot_silang">
-                Silang Residence Pilot (FIN-01 Floor Tiles · 36 m² · Concepts 01–04)
-              </option>
-              <option value="template">Approved Trade Template (Fresh Measurement Sheet)</option>
+              <option value="template">Fresh Measurement Sheet (Optional Trade Template)</option>
               <option value="preliminary">
                 Preliminary Area / Selling Rate Reference Only (B01 — No Invented BOM)
               </option>
@@ -99,9 +88,7 @@ export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardData
                 if (cf) {
                   setProjectName(cf.name);
                   setProjectCode(cf.code);
-                  if (sourceMode !== 'pilot_silang') {
-                    setTitle(`${cf.name} — Measured Takeoff`);
-                  }
+                  setTitle(`${cf.name} — Measured Takeoff`);
                 }
               }}
             >
@@ -203,11 +190,11 @@ export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardData
           </label>
         </div>
 
-        {sourceMode !== 'pilot_silang' && (
           <div className={styles.fieldGrid}>
             <label className={styles.field}>
-              Trade Template
-              <select name="template_code" defaultValue="TMPL-FIN-TILE">
+              Trade Template (Optional)
+              <select name="template_code" defaultValue="">
+                <option value="">— Blank work item (start from scratch) —</option>
                 {dataset.templates.map((t) => (
                   <option key={t.id} value={t.template_code}>
                     {t.trade} · {t.title} ({t.work_unit})
@@ -222,7 +209,6 @@ export function NewTakeoffClient({ dataset }: { dataset: QuantitiesDashboardData
               </label>
             )}
           </div>
-        )}
 
         {sourceMode === 'csv_import' && (
           <label className={styles.field}>

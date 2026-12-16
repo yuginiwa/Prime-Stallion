@@ -377,8 +377,8 @@ export function TransfersClient({
       ) : (
         <section className={styles.panel}>
           <p className={styles.pageSub}>
-            No inter-site transfers yet. Load the Silang &amp; Carmona pilot from Stock Home or
-            dispatch a new transfer above.
+            No inter-site transfers yet. Click &ldquo;+ New transfer&rdquo; above to dispatch stock
+            between registered locations.
           </p>
         </section>
       )}

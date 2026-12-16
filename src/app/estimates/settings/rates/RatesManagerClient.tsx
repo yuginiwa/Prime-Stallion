@@ -70,9 +70,8 @@ export function RatesManagerClient({
 
       {!schemaReady && (
         <div className={styles.statusWarn} role="status">
-          Showing built-in inactive sample rates. Run{' '}
-          <code>supabase/migrations/004_estimates_schema.sql</code> in Supabase SQL Editor to
-          publish and manage live rate versions.
+          Run <code>supabase/migrations/004_estimates_schema.sql</code> in Supabase SQL Editor to
+          publish and manage live selling rate versions.
         </div>
       )}
 

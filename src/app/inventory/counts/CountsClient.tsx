@@ -373,8 +373,8 @@ export function CountsClient({
       ) : (
         <section className={styles.panel}>
           <p className={styles.pageSub}>
-            No physical count sheets yet. Load the Silang pilot from Stock Home or submit a new
-            blind physical count above.
+            No physical count sheets yet. Click &ldquo;+ Enter blind count&rdquo; above once stock
+            balances are recorded.
           </p>
         </section>
       )}

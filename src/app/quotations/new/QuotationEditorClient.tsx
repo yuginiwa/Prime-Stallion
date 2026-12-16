@@ -10,7 +10,6 @@ import {
   PRICE_BASIS_LABELS,
   QUOTATION_PROJECT_TYPES,
   TAX_MODE_LABELS,
-  buildSilangResidenceDemoFixture,
   evaluateQuotation,
   type LineParticipation,
   type LinePriceBasis,
@@ -118,7 +117,6 @@ export function QuotationEditorClient({
   templates,
   importableEstimates,
   todayIso,
-  loadSilangDemo = false,
   preselectedEstimateId = '',
   existingQuotation,
 }: {
@@ -126,7 +124,6 @@ export function QuotationEditorClient({
   templates: QuotationTemplateRow[];
   importableEstimates: ImportableEstimateOption[];
   todayIso: string;
-  loadSilangDemo?: boolean;
   preselectedEstimateId?: string;
   existingQuotation?: {
     quotationId: string;
@@ -168,66 +165,39 @@ export function QuotationEditorClient({
   const canEdit = role === 'admin' || role === 'encoder';
   const isAdmin = role === 'admin';
   const defaultTpl = templates[0];
-  const silangDemo = loadSilangDemo ? buildSilangResidenceDemoFixture() : null;
 
   // Step 1: Client & Site
-  const [clientName, setClientName] = useState(
-    existingQuotation?.clientName ?? silangDemo?.clientName ?? '',
-  );
+  const [clientName, setClientName] = useState(existingQuotation?.clientName ?? '');
   const [clientContact, setClientContact] = useState(existingQuotation?.clientContact ?? '');
   const [clientEmail, setClientEmail] = useState(existingQuotation?.clientEmail ?? '');
-  const [projectName, setProjectName] = useState(
-    existingQuotation?.projectName ?? silangDemo?.projectName ?? '',
-  );
+  const [projectName, setProjectName] = useState(existingQuotation?.projectName ?? '');
   const [projectType, setProjectType] = useState<QuotationProjectType>(
     existingQuotation?.projectType ?? 'residential_new',
   );
-  const [municipality, setMunicipality] = useState(
-    existingQuotation?.municipality ?? silangDemo?.municipality ?? 'Silang',
-  );
-  const [province, setProvince] = useState(
-    existingQuotation?.province ?? silangDemo?.province ?? 'Cavite',
-  );
+  const [municipality, setMunicipality] = useState(existingQuotation?.municipality ?? '');
+  const [province, setProvince] = useState(existingQuotation?.province ?? '');
   const [isRestricted, setIsRestricted] = useState(existingQuotation?.isRestricted ?? false);
 
   // Step 2: Design Basis & Scope Metadata
-  const [finishLabel, setFinishLabel] = useState(
-    existingQuotation?.finishLabel ?? silangDemo?.finishLabel ?? 'Two-storey new build / Standard finish',
-  );
-  const [scopeHeadline, setScopeHeadline] = useState(
-    existingQuotation?.scopeHeadline ?? silangDemo?.scopeHeadline ?? 'House construction',
-  );
-  const [drawingRefs, setDrawingRefs] = useState(
-    existingQuotation?.drawingRefs ?? silangDemo?.drawingRefs ?? '',
-  );
+  const [finishLabel, setFinishLabel] = useState(existingQuotation?.finishLabel ?? '');
+  const [scopeHeadline, setScopeHeadline] = useState(existingQuotation?.scopeHeadline ?? '');
+  const [drawingRefs, setDrawingRefs] = useState(existingQuotation?.drawingRefs ?? '');
   const [measurementNotes, setMeasurementNotes] = useState(
-    existingQuotation?.measurementNotes ?? silangDemo?.measurementNotes ?? '',
+    existingQuotation?.measurementNotes ?? '',
   );
   const [exclusionsText, setExclusionsText] = useState(
-    existingQuotation?.exclusionsText ??
-      silangDemo?.exclusionsText ??
-      defaultTpl?.default_exclusions ??
-      '',
+    existingQuotation?.exclusionsText ?? defaultTpl?.default_exclusions ?? '',
   );
   const [itemsToConfirm, setItemsToConfirm] = useState(
-    existingQuotation?.itemsToConfirm ??
-      silangDemo?.itemsToConfirm ??
-      defaultTpl?.default_items_to_confirm ??
-      '',
+    existingQuotation?.itemsToConfirm ?? defaultTpl?.default_items_to_confirm ?? '',
   );
   const [decisionsText, setDecisionsText] = useState(
-    (
-      existingQuotation?.decisionsList ??
-      silangDemo?.decisionsList ??
-      defaultTpl?.default_decisions ??
-      []
-    ).join('\n'),
+    (existingQuotation?.decisionsList ?? defaultTpl?.default_decisions ?? []).join('\n'),
   );
 
   // Step 3: Lines & Options
   const [lines, setLines] = useState<DraftLine[]>(() => {
     if (existingQuotation) return existingQuotation.lines.map(lineInputToDraft);
-    if (silangDemo) return silangDemo.lines.map(lineInputToDraft);
     return [makeBlankLine(0)];
   });
 
@@ -269,7 +239,6 @@ export function QuotationEditorClient({
 
   const [milestones, setMilestones] = useState<DraftMilestone[]>(() => {
     if (existingQuotation) return existingQuotation.milestones.map(msInputToDraft);
-    if (silangDemo) return silangDemo.milestones.map(msInputToDraft);
     return (defaultTpl?.default_milestones ?? []).map((m, i) => ({
       id: `ms-${i}`,
       name: m.name,
@@ -363,32 +332,6 @@ export function QuotationEditorClient({
       measurementNotes,
     ],
   );
-
-  const applySilangDemo = () => {
-    const d = buildSilangResidenceDemoFixture();
-    setClientName(d.clientName);
-    setProjectName(d.projectName);
-    setMunicipality(d.municipality);
-    setProvince(d.province);
-    setFinishLabel(d.finishLabel);
-    setScopeHeadline(d.scopeHeadline);
-    setDrawingRefs(d.drawingRefs);
-    setMeasurementNotes(d.measurementNotes);
-    setExclusionsText(d.exclusionsText);
-    setItemsToConfirm(d.itemsToConfirm);
-    setDecisionsText(d.decisionsList.join('\n'));
-    setTaxMode('included');
-    setPaymentMode('percentage');
-    setRetentionPctText('0');
-    setDiscountPhp('0');
-    setAdjustmentPhp('0');
-    setLines(d.lines.map(lineInputToDraft));
-    setMilestones(d.milestones.map(msInputToDraft));
-    setFeedback({
-      ok: true,
-      message: 'Loaded Silang Residence sample (₱8,135,650 base / ₱8,297,650 with optional gazebo).',
-    });
-  };
 
   const applyTemplate = (tplId: string) => {
     const tpl = templates.find((t) => t.id === tplId);
@@ -489,11 +432,6 @@ export function QuotationEditorClient({
         </div>
 
         <div className={styles.actions}>
-          {!existingQuotation && (
-            <button type="button" className={styles.btnOutline} onClick={applySilangDemo}>
-              Load Silang Sample (₱8.13M)
-            </button>
-          )}
           {canEdit && (
             <>
               <button

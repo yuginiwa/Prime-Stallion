@@ -28,7 +28,9 @@ export function RequestsViewClient({
   const canEdit = role === 'admin' || role === 'encoder';
   const [selectedReqId, setSelectedReqId] = useState(dataset.requests[0]?.id ?? '');
   const [showNewForm, setShowNewForm] = useState(dataset.requests.length === 0);
-  const [createMode, setCreateMode] = useState('pilot_silang');
+  const [createMode, setCreateMode] = useState(
+    dataset.bomRequests.length > 0 ? 'from_bom' : 'manual',
+  );
   const [rfqMessage, setRfqMessage] = useState('');
   const [rfqPending, startRfqTransition] = useTransition();
 
@@ -56,7 +58,7 @@ export function RequestsViewClient({
           <p className={styles.pageSub}>
             {activeReq
               ? `${activeReq.project_code} / ${activeReq.project_name} • ${activeReq.location_zone} / ${activeReq.work_code}`
-              : 'Import an approved BOM request, launch the Silang pilot, or log an urgent site need.'}
+              : 'Import an approved BOM request or log a new site material request.'}
           </p>
         </div>
         <div className={styles.actions}>
@@ -123,22 +125,19 @@ export function RequestsViewClient({
                 value={createMode}
                 onChange={(e) => setCreateMode(e.target.value)}
               >
-                <option value="pilot_silang">
-                  Silang Residence Pilot (PR-2026-0042 + Supplier A/B/C Comparison — Concepts 01–04)
-                </option>
                 {dataset.bomRequests.length > 0 && (
                   <option value="from_bom">
                     Import from BOQ &amp; BOM Material Request (Idempotent — PR01)
                   </option>
                 )}
-                <option value="manual">Manual / Urgent Site Request</option>
+                <option value="manual">Manual / Site Material Request</option>
               </select>
             </label>
 
             <label className={styles.field}>
               Link to Cash Flow Project (for clean Commitment &amp; Payable sync)
               <select name="cf_project_id" defaultValue="">
-                <option value="">— Standalone / Sample Pilot —</option>
+                <option value="">— Standalone / Select project —</option>
                 {dataset.cfProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.code} · {p.name}
@@ -163,11 +162,11 @@ export function RequestsViewClient({
 
             <label className={styles.field}>
               Needed on Site Date
-              <input name="need_date" type="date" defaultValue="2026-12-21" />
+              <input name="need_date" type="date" defaultValue={dataset.todayIso} />
             </label>
             <label className={styles.field}>
               Delivery Point
-              <input name="delivery_point" defaultValue="Silang, Cavite / Ground floor" />
+              <input name="delivery_point" placeholder="e.g. Site address / zone" />
             </label>
           </div>
 
@@ -175,11 +174,11 @@ export function RequestsViewClient({
             <div className={styles.fieldGrid}>
               <label className={styles.field}>
                 Project Code
-                <input name="project_code" defaultValue="PS-026" />
+                <input name="project_code" placeholder="e.g. PS-001" required />
               </label>
               <label className={styles.field}>
                 Project Name
-                <input name="project_name" defaultValue="Silang Residence" />
+                <input name="project_name" placeholder="Project name" required />
               </label>
               <label className={styles.field}>
                 Material Code

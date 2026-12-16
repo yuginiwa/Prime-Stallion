@@ -779,23 +779,4 @@ drop policy if exists "inv_audit_insert" on public.inv_audit_events;
 create policy "inv_audit_insert" on public.inv_audit_events for insert to authenticated
   with check (exists (select 1 from public.user_profiles where id = auth.uid() and is_active = true));
 
--- ============================================================================
--- SEED BASE LOCATIONS & FIN-01 CATALOG ITEMS (Matches Silang & Carmona Pilot)
--- ============================================================================
-insert into public.inv_locations (
-  code, name, location_type, project_code, project_name, default_bin, custodian_name, backup_custodian_name, is_sample
-) values
-  ('WH-MAIN', 'Main Warehouse', 'warehouse', 'PS-OVERHEAD', 'Central Warehouse', 'W-01', 'Warehouse Custodian', 'Operations Lead', true),
-  ('ST-SILANG', 'Silang site store', 'site_store', 'PS-026', 'Silang Residence', 'B-02', 'Silang Storekeeper', 'Site Engineer', true),
-  ('ST-CARMONA', 'Carmona site', 'site_store', 'PS-027', 'Carmona Site', 'C-01', 'Carmona Storekeeper', 'Site Engineer', true)
-on conflict (code) do nothing;
-
-insert into public.inv_items (
-  material_code, name, specification, item_family, tracking_method,
-  base_unit, purchase_unit, issue_unit, pack_factor, conversion_verified,
-  requires_lot_shade, requires_whole_unit, min_stock_qty, target_stock_qty, is_sample
-) values
-  ('T-01', 'Floor tile', '600x600 mm Porcelain Matte · Shade A (1.44 m² / box)', 'finishes', 'lot_shade', 'm2', 'box', 'box', 1.44, true, true, true, 0, 0, true),
-  ('A-01', 'Tile adhesive', 'Heavy-Duty Porcelain Adhesive · 25 kg bag', 'cement_packaged', 'batch_shelf', 'bag', 'bag', 'bag', 1, true, false, true, 10, 40, true),
-  ('G-01', 'Tile grout', 'Sanded Ceramic Grout · 2 kg pack', 'cement_packaged', 'batch_shelf', 'pack', 'pack', 'pack', 1, true, false, true, 4, 12, true)
-on conflict (material_code) do nothing;
+-- Clean production start: register Prime Stallion's real warehouses, site stores, and catalog items in /inventory/settings.

@@ -531,13 +531,4 @@ drop policy if exists "proc_audit_insert" on public.proc_audit_events;
 create policy "proc_audit_insert" on public.proc_audit_events for insert to authenticated
   with check (exists (select 1 from public.user_profiles where id = auth.uid() and is_active = true));
 
--- ============================================================================
--- SEED ILLUSTRATIVE SUPPLIERS (Matches Silang Residence Sample Comparison)
--- ============================================================================
-insert into public.proc_suppliers (
-  supplier_code, name, categories, serviced_areas, contact_name, typical_lead_time_days, payment_terms, is_sample
-) values
-  ('SUP-A', 'Supplier A', 'Floor Tiles, Adhesives & Grout', 'Cavite & Laguna', 'Sales Desk A', 5, 'COD / 7 days', true),
-  ('SUP-B', 'Supplier B', 'Floor Tiles, Adhesives & Grout', 'Silang, Cavite & South Luzon', 'Sales Desk B', 3, '15 days from accepted invoice', true),
-  ('SUP-C', 'Supplier C', 'Floor Tiles, Masonry & Finishes', 'Cavite & Metro Manila', 'Sales Desk C', 4, '7 days from delivery', true)
-on conflict (supplier_code) do nothing;
+-- Clean production start: register Prime Stallion's real suppliers in /procurement/suppliers.

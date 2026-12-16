@@ -8,7 +8,6 @@ import {
   parsePhpToCents,
 } from '@/domain/cashflow';
 import {
-  buildSilangFloorFinishPilotFixture,
   computeSupplyNetting,
   evaluateMeasurementInput,
   evaluateQuantityRevision,
@@ -49,7 +48,7 @@ function num(raw: FormDataEntryValue | null, fallback = 0): number {
 }
 
 /**
- * Create a new BOQ & BOM Quantity Set from Pilot Sample, Template, Linked Project/Quote/Estimate, or CSV Import.
+ * Create a new BOQ & BOM Quantity Set from Template, Linked Project/Quote/Estimate, or CSV Import.
  */
 export async function createQuantitySetAction(
   _prev: QtyActionResult,
@@ -62,11 +61,11 @@ export async function createQuantitySetAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, message: 'Database unavailable.' };
 
-  const sourceMode = String(formData.get('source_mode') ?? 'pilot_silang');
+  const sourceMode = String(formData.get('source_mode') ?? 'template');
   const title = String(formData.get('title') ?? '').trim();
   const projectName = String(formData.get('project_name') ?? '').trim();
   const projectCode = String(formData.get('project_code') ?? '').trim().toUpperCase();
-  const locationZone = String(formData.get('location_zone') ?? 'Ground floor').trim();
+  const locationZone = String(formData.get('location_zone') ?? '').trim();
   const purpose = String(formData.get('purpose') ?? 'material_planning') as QtyPurpose;
   const isPreContract = formData.get('is_pre_contract') === 'true';
   const isRestricted = formData.get('is_restricted') === 'true';
@@ -77,15 +76,12 @@ export async function createQuantitySetAction(
   const sourceQuotationId = String(formData.get('source_quotation_id') ?? '').trim() || null;
   const sourceEstimateId = String(formData.get('source_estimate_id') ?? '').trim() || null;
   const leadRef = String(formData.get('lead_ref') ?? '').trim();
-  const templateCode = String(formData.get('template_code') ?? 'TMPL-FIN-TILE').trim();
+  const templateCode = String(formData.get('template_code') ?? '').trim();
   const csvImportText = String(formData.get('csv_import_text') ?? '').trim();
 
-  const resolvedTitle =
-    title || (sourceMode === 'pilot_silang' ? 'Floor finishes — Silang Residence' : '');
-  const resolvedProjectName =
-    projectName || (sourceMode === 'pilot_silang' ? 'Silang Residence' : resolvedTitle);
-  const resolvedCode =
-    projectCode || (sourceMode === 'pilot_silang' ? 'PS-026' : 'PS-QTY');
+  const resolvedTitle = title;
+  const resolvedProjectName = projectName || resolvedTitle;
+  const resolvedCode = projectCode || 'PS-QTY';
 
   if (resolvedTitle.length < 2) {
     return { ok: false, message: 'Enter a clear title for this BOQ & BOM package.' };
@@ -149,206 +145,106 @@ export async function createQuantitySetAction(
 
   const quarantinedErrors: string[] = [];
 
-  if (sourceMode === 'pilot_silang') {
-    const pilot = buildSilangFloorFinishPilotFixture();
-    const { data: wiRow } = await supabase
-      .from('qty_work_items')
-      .insert({
+  // Load chosen trade template (if any) to seed initial BOQ work item + resource rules
+  const { data: tmpl } = templateCode
+    ? await supabase
+        .from('qty_work_templates')
+        .select('*')
+        .eq('template_code', templateCode)
+        .maybeSingle<QtyWorkTemplateRow>()
+    : { data: null };
+
+  const { data: wiRow } = await supabase
+    .from('qty_work_items')
+    .insert({
+      revision_id: revRow.id,
+      qty_set_id: setRow.id,
+      work_code: 'WI-01',
+      trade: tmpl?.trade ?? 'General Scope',
+      title: tmpl?.title ?? resolvedTitle,
+      work_description: tmpl?.specification ?? resolvedTitle,
+      location_label: locationZone,
+      work_unit: tmpl?.work_unit ?? 'sqm',
+      pricing_mode: sourceMode === 'preliminary' ? 'preliminary_rate' : 'detailed_build_up',
+      preliminary_area_qty: sourceMode === 'preliminary' ? num(formData.get('preliminary_area_qty'), 0) : 0,
+      labor_rate_cents: Number(tmpl?.default_labor_rate_cents ?? 0),
+      equipment_fixed_cents: Number(tmpl?.default_equipment_fixed_cents ?? 0),
+      selling_method: 'manual_rate',
+      selling_rate_cents: Number(tmpl?.default_selling_rate_cents ?? 0),
+      sort_order: 0,
+    })
+    .select('id')
+    .single();
+
+  if (wiRow && tmpl && Array.isArray(tmpl.resource_rules) && sourceMode !== 'preliminary') {
+    await supabase.from('qty_item_resources').insert(
+      tmpl.resource_rules.map((r, idx) => ({
+        work_item_id: wiRow.id,
         revision_id: revRow.id,
         qty_set_id: setRow.id,
-        work_code: pilot.workItem.work_code,
-        trade: pilot.workItem.trade,
-        title: pilot.workItem.title,
-        work_description: pilot.workItem.work_description,
-        location_label: pilot.workItem.location_label,
-        work_unit: pilot.workItem.work_unit,
-        pricing_mode: pilot.workItem.pricing_mode,
-        is_included_in_parent_package: false,
-        parent_scope_ref: pilot.workItem.parent_scope_ref,
-        labor_rate_cents: pilot.workItem.labor_rate_cents,
-        equipment_fixed_cents: pilot.workItem.equipment_fixed_cents,
-        selling_method: pilot.workItem.selling_method,
-        selling_rate_cents: pilot.workItem.selling_rate_cents,
-        cost_code: pilot.workItem.cost_code,
-        measurement_notes: pilot.workItem.measurement_notes,
-        exclusions_text: pilot.workItem.exclusions_text,
-        internal_notes: 'Illustrative pilot package for Silang Residence ground floor finishes.',
-        sort_order: 0,
-      })
-      .select('id')
-      .single();
+        material_code: r.material_code,
+        material_name: r.material_name,
+        consumption_per_unit: r.consumption_per_unit,
+        demand_unit: r.demand_unit,
+        waste_pct: r.waste_pct,
+        waste_included_in_consumption: Boolean(r.waste_included_in_consumption),
+        pack_content: r.pack_content,
+        pack_unit: r.pack_unit,
+        price_per_pack_cents: r.price_per_pack_cents,
+        sort_order: idx,
+      })),
+    );
+  }
 
-    if (wiRow) {
-      await supabase.from('qty_measurements').insert(
-        pilot.measurements.map((m, idx) => ({
-          work_item_id: wiRow.id,
-          revision_id: revRow.id,
-          qty_set_id: setRow.id,
-          location_name: m.location_name,
-          element_name: m.element_name,
-          trade: m.trade,
-          drawing_ref: m.drawing_ref,
-          drawing_rev: m.drawing_rev,
-          source_basis: m.source_basis,
-          measurement_mode: m.measurement_mode,
-          length_m: m.length_m,
-          width_m: m.width_m,
-          depth_m: m.depth_m,
-          repeat_count: m.repeat_count,
-          deduction_qty: m.deduction_qty,
-          deduction_basis: m.deduction_basis,
-          deduction_already_excluded: m.deduction_already_excluded,
-          direct_qty: m.direct_qty,
-          net_qty: m.net_qty,
-          material_spec_code: m.material_spec_code,
-          batch_group: m.batch_group,
-          verification_state: m.verification_state,
-          sort_order: idx,
-        })),
-      );
-
-      await supabase.from('qty_item_resources').insert(
-        pilot.resources.map((r, idx) => ({
-          work_item_id: wiRow.id,
-          revision_id: revRow.id,
-          qty_set_id: setRow.id,
-          material_code: r.material_code,
-          material_name: r.material_name,
-          specification: r.specification,
-          consumption_per_unit: r.consumption_per_unit,
-          demand_unit: r.demand_unit,
-          waste_pct: r.waste_pct,
-          waste_included_in_consumption: r.waste_included_in_consumption,
-          pack_content: r.pack_content,
-          pack_unit: r.pack_unit,
-          is_divisible: r.is_divisible,
-          min_order_packs: r.min_order_packs,
-          price_per_pack_cents: r.price_per_pack_cents,
-          price_missing: false,
-          price_expires_on: r.price_expires_on,
-          supplier_name: r.supplier_name,
-          quote_ref: r.quote_ref,
-          batch_group: r.batch_group,
-          requires_batch_isolation: false,
-          is_disabled_by_subcontract: false,
-          sort_order: idx,
-        })),
-      );
-
-      await supabase.from('qty_supply_snapshots').insert(
-        pilot.snapshots.map((s) => ({
-          qty_set_id: setRow.id,
-          material_code: s.material_code,
-          batch_group: s.batch_group,
-          available_stock_packs: s.available_stock_packs,
-          confirmed_inbound_packs: s.confirmed_inbound_packs,
-          inbound_expected_date: s.inbound_expected_date,
-          inbound_po_ref: s.inbound_po_ref,
-          snapshot_note: s.snapshot_note,
-          verified_by: session.userId,
-        })),
-      );
-    }
-  } else {
-    // Load chosen trade template (if any) to seed initial BOQ work item + resource rules
-    const { data: tmpl } = await supabase
-      .from('qty_work_templates')
-      .select('*')
-      .eq('template_code', templateCode)
-      .maybeSingle<QtyWorkTemplateRow>();
-
-    const { data: wiRow } = await supabase
-      .from('qty_work_items')
-      .insert({
-        revision_id: revRow.id,
-        qty_set_id: setRow.id,
-        work_code: 'FIN-01',
-        trade: tmpl?.trade ?? 'Floor Finishes',
-        title: tmpl?.title ?? resolvedTitle,
-        work_description: tmpl?.specification ?? resolvedTitle,
-        location_label: locationZone,
-        work_unit: tmpl?.work_unit ?? 'sqm',
-        pricing_mode: sourceMode === 'preliminary' ? 'preliminary_rate' : 'detailed_build_up',
-        preliminary_area_qty: sourceMode === 'preliminary' ? num(formData.get('preliminary_area_qty'), 100) : 0,
-        labor_rate_cents: Number(tmpl?.default_labor_rate_cents ?? 35000),
-        equipment_fixed_cents: Number(tmpl?.default_equipment_fixed_cents ?? 0),
-        selling_method: 'manual_rate',
-        selling_rate_cents: Number(tmpl?.default_selling_rate_cents ?? 150000),
-        sort_order: 0,
-      })
-      .select('id')
-      .single();
-
-    if (wiRow && tmpl && Array.isArray(tmpl.resource_rules) && sourceMode !== 'preliminary') {
-      await supabase.from('qty_item_resources').insert(
-        tmpl.resource_rules.map((r, idx) => ({
-          work_item_id: wiRow.id,
-          revision_id: revRow.id,
-          qty_set_id: setRow.id,
-          material_code: r.material_code,
-          material_name: r.material_name,
-          consumption_per_unit: r.consumption_per_unit,
-          demand_unit: r.demand_unit,
-          waste_pct: r.waste_pct,
-          waste_included_in_consumption: Boolean(r.waste_included_in_consumption),
-          pack_content: r.pack_content,
-          pack_unit: r.pack_unit,
-          price_per_pack_cents: r.price_per_pack_cents,
-          sort_order: idx,
-        })),
-      );
-    }
-
-    // Optional structured CSV measurement import (Room, Length, Width, Deduct, Drawing) — invalid rows quarantined!
-    if (wiRow && csvImportText) {
-      const lines = csvImportText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const validRows: Array<Record<string, unknown>> = [];
-      lines.forEach((line, idx) => {
-        if (idx === 0 && /^room|location/i.test(line)) return; // skip header
-        const cols = line.split(',').map((c) => c.trim());
-        const room = cols[0] ?? '';
-        const len = Number.parseFloat(cols[1] ?? '');
-        const wid = Number.parseFloat(cols[2] ?? '');
-        const ded = Number.parseFloat(cols[3] ?? '0') || 0;
-        const drw = cols[4] ?? 'A-03 · Rev 01';
-        if (!room || !Number.isFinite(len) || !Number.isFinite(wid) || len <= 0 || wid <= 0) {
-          quarantinedErrors.push(`Row ${idx + 1} quarantined: invalid room or dimensions ("${line}").`);
-          return;
-        }
-        const calc = evaluateMeasurementInput({
-          mode: 'rect_area',
-          lengthM: len,
-          widthM: wid,
-          deductionQty: ded,
-        });
-        if (!calc.valid) {
-          quarantinedErrors.push(`Row ${idx + 1} quarantined (${room}): ${calc.error}`);
-          return;
-        }
-        validRows.push({
-          work_item_id: wiRow.id,
-          revision_id: revRow.id,
-          qty_set_id: setRow.id,
-          location_name: room,
-          element_name: 'Floor surface',
-          trade: tmpl?.trade ?? 'Floor Finishes',
-          drawing_ref: drw,
-          source_basis: 'drawn',
-          measurement_mode: 'rect_area',
-          length_m: len,
-          width_m: wid,
-          deduction_qty: ded,
-          net_qty: calc.netQty,
-          verification_state: 'unverified',
-          sort_order: idx,
-        });
-      });
-      if (validRows.length > 0) {
-        await supabase.from('qty_measurements').insert(validRows);
+  // Optional structured CSV measurement import (Room, Length, Width, Deduct, Drawing) — invalid rows quarantined!
+  if (wiRow && csvImportText) {
+    const lines = csvImportText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const validRows: Array<Record<string, unknown>> = [];
+    lines.forEach((line, idx) => {
+      if (idx === 0 && /^room|location/i.test(line)) return; // skip header
+      const cols = line.split(',').map((c) => c.trim());
+      const room = cols[0] ?? '';
+      const len = Number.parseFloat(cols[1] ?? '');
+      const wid = Number.parseFloat(cols[2] ?? '');
+      const ded = Number.parseFloat(cols[3] ?? '0') || 0;
+      const drw = cols[4] ?? '';
+      if (!room || !Number.isFinite(len) || !Number.isFinite(wid) || len <= 0 || wid <= 0) {
+        quarantinedErrors.push(`Row ${idx + 1} quarantined: invalid room or dimensions ("${line}").`);
+        return;
       }
+      const calc = evaluateMeasurementInput({
+        mode: 'rect_area',
+        lengthM: len,
+        widthM: wid,
+        deductionQty: ded,
+      });
+      if (!calc.valid) {
+        quarantinedErrors.push(`Row ${idx + 1} quarantined (${room}): ${calc.error}`);
+        return;
+      }
+      validRows.push({
+        work_item_id: wiRow.id,
+        revision_id: revRow.id,
+        qty_set_id: setRow.id,
+        location_name: room,
+        element_name: 'Surface',
+        trade: tmpl?.trade ?? 'General Scope',
+        drawing_ref: drw,
+        source_basis: 'drawn',
+        measurement_mode: 'rect_area',
+        length_m: len,
+        width_m: wid,
+        deduction_qty: ded,
+        net_qty: calc.netQty,
+        verification_state: 'unverified',
+        sort_order: idx,
+      });
+    });
+    if (validRows.length > 0) {
+      await supabase.from('qty_measurements').insert(validRows);
     }
   }
 

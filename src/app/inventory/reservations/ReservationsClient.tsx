@@ -77,7 +77,7 @@ export function ReservationsClient({
               {dataset.demands.length === 0 ? (
                 <tr>
                   <td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: '#6b685d' }}>
-                    No work package demand records yet. Load the Silang pilot from Stock Home.
+                    No work package demand records yet. Create a location and receive stock first.
                   </td>
                 </tr>
               ) : (

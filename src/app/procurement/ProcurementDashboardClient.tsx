@@ -230,7 +230,7 @@ export function ProcurementDashboardClient({
                   <td colSpan={6} style={{ textAlign: 'center', padding: '22px' }}>
                     No purchase orders yet.{' '}
                     <Link href="/procurement/requests" style={{ color: '#1d3b66', fontWeight: 700 }}>
-                      Start the Silang Floor Finishes Pilot (PR-2026-0042 → Supplier B PO) ›
+                      Create your first Material Request ›
                     </Link>
                   </td>
                 </tr>

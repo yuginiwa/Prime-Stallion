@@ -151,9 +151,6 @@ export function QuotationsDashboardClient({
             <Link href="/quotations/new" className={styles.btnPrimary}>
               + New quotation
             </Link>
-            <Link href="/quotations/new?demo=silang" className={styles.btnDark}>
-              Load Silang Sample
-            </Link>
           </div>
         )}
       </div>
@@ -162,11 +159,7 @@ export function QuotationsDashboardClient({
         <div className={styles.statusWarn} role="status">
           <strong>Database migration pending:</strong> Run{' '}
           <code>supabase/migrations/005_quotations_schema.sql</code> in Supabase SQL Editor to
-          persist quotations, approvals, and PDFs. You can already explore the interactive{' '}
-          <Link href="/quotations/new?demo=silang" style={{ color: 'inherit', fontWeight: 700 }}>
-            Silang Residence Proposal Studio
-          </Link>
-          .
+          persist quotations, approvals, and PDFs.
         </div>
       )}
 
@@ -264,7 +257,7 @@ export function QuotationsDashboardClient({
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', padding: '28px' }}>
                     {quotations.length === 0
-                      ? 'No quotations saved yet. Click "+ New quotation" or "Load Silang Sample" above.'
+                      ? 'No quotations saved yet. Click "+ New quotation" above to create your first proposal.'
                       : 'No quotations match your active filters.'}
                   </td>
                 </tr>

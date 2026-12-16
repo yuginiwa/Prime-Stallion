@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { addDaysIso, parsePhpToCents } from '@/domain/cashflow';
 import {
-  buildSilangProcurementPilotFixture,
   evaluateThreeWayInvoiceMatch,
   type ProcOfferLinePrice,
   type ProcOfferRow,
@@ -29,8 +28,8 @@ function num(v: FormDataEntryValue | null, fallback = 0): number {
 }
 
 /**
- * PR01: Create a material request from the Silang Residence Pilot, an existing BOQ & BOM Material Request
- * (idempotent via unique source_bom_request_id!), or a manual/urgent site request.
+ * PR01: Create a material request from an existing BOQ & BOM Material Request
+ * (idempotent via unique source_bom_request_id!) or a manual/urgent site request.
  */
 export async function createProcurementRequestAction(
   _prev: ProcActionResult,
@@ -43,15 +42,15 @@ export async function createProcurementRequestAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, message: 'Database unavailable.' };
 
-  const mode = String(formData.get('mode') ?? 'pilot_silang');
+  const mode = String(formData.get('mode') ?? 'manual');
   const cfProjectId = String(formData.get('cf_project_id') ?? '').trim() || null;
   const bomRequestId = String(formData.get('source_bom_request_id') ?? '').trim() || null;
-  const projectCode = String(formData.get('project_code') ?? 'PS-026').trim().toUpperCase();
-  const projectName = String(formData.get('project_name') ?? 'Silang Residence').trim();
-  const locationZone = String(formData.get('location_zone') ?? 'Ground floor').trim();
-  const workCode = String(formData.get('work_code') ?? 'FIN-01').trim().toUpperCase();
-  const needDate = String(formData.get('need_date') ?? '').trim() || '2026-12-21';
-  const deliveryPoint = String(formData.get('delivery_point') ?? 'Silang, Cavite / Ground floor').trim();
+  const projectCode = String(formData.get('project_code') ?? '').trim().toUpperCase();
+  const projectName = String(formData.get('project_name') ?? '').trim();
+  const locationZone = String(formData.get('location_zone') ?? '').trim();
+  const workCode = String(formData.get('work_code') ?? '').trim().toUpperCase();
+  const needDate = String(formData.get('need_date') ?? '').trim() || getManilaTodayIso();
+  const deliveryPoint = String(formData.get('delivery_point') ?? '').trim();
   const isUrgent = formData.get('is_urgent') === 'true';
   const reason = String(formData.get('reason') ?? '').trim();
 
@@ -75,87 +74,6 @@ export async function createProcurementRequestAction(
   const year = getManilaTodayIso().slice(0, 4);
   const seqSuffix = String(Math.floor(1000 + Math.random() * 8999));
   const requestRef = `PR-${year}-${seqSuffix}`;
-
-  if (mode === 'pilot_silang') {
-    const pilot = buildSilangProcurementPilotFixture();
-    const { data: reqRow, error: reqErr } = await supabase
-      .from('proc_requests')
-      .insert({
-        request_ref: requestRef,
-        cf_project_id: cfProjectId && /^[0-9a-f-]{36}$/i.test(cfProjectId) ? cfProjectId : null,
-        project_code: projectCode || 'PS-026',
-        project_name: projectName || 'Silang Residence',
-        location_zone: locationZone || 'Ground floor',
-        work_code: workCode || 'FIN-01',
-        cost_code: '09-FINISHES',
-        need_date: needDate,
-        delivery_point: deliveryPoint || 'Silang, Cavite / Ground floor',
-        already_covered_cents: pilot.alreadyCoveredCents,
-        estimated_total_cents: pilot.estimatedTotalCents,
-        prior_order_note:
-          'Check the five tile boxes already on prior order (assumed to arrive by 21 December).',
-        status: 'approved',
-        requested_by: session.userId,
-        approved_by: session.userId,
-        approved_at: new Date().toISOString(),
-      })
-      .select('id')
-      .single();
-
-    if (reqErr || !reqRow) {
-      if (reqErr && /relation .*proc_requests.* does not exist/i.test(reqErr.message)) {
-        return {
-          ok: false,
-          message: 'Run supabase/migrations/009_procurement_schema.sql in Supabase SQL Editor first.',
-        };
-      }
-      return { ok: false, message: reqErr?.message ?? 'Could not create request.' };
-    }
-
-    await supabase.from('proc_request_lines').insert(
-      pilot.requestLines.map((l) => ({
-        ...l,
-        request_id: reqRow.id,
-      })),
-    );
-
-    // Also initialize RFQ-2026-XXXX with Supplier A, B, and C comparison offers (Concept 02!)
-    const rfqRef = `RFQ-${year}-${seqSuffix}`;
-    const { data: rfqRow } = await supabase
-      .from('proc_rfqs')
-      .insert({
-        rfq_ref: rfqRef,
-        request_id: reqRow.id,
-        need_date: needDate,
-        response_deadline: addDaysIso(needDate, -3),
-        delivery_point: deliveryPoint || 'Silang, Cavite / Ground floor',
-        available_budget_cents: 50_000_00, // ₱50,000 sample budget allowance
-        status: 'comparing',
-        recommendation_reason:
-          'Supplier B arrives one day before the deadline and costs ₱265 less than Supplier C after freight.',
-        created_by: session.userId,
-      })
-      .select('id')
-      .single();
-
-    if (rfqRow) {
-      await supabase.from('proc_offers').insert(
-        pilot.offers.map((o) => ({
-          ...o,
-          rfq_id: rfqRow.id,
-        })),
-      );
-    }
-
-    revalidatePath('/procurement', 'layout');
-    revalidatePath('/portal');
-    return {
-      ok: true,
-      requestId: reqRow.id,
-      rfqId: rfqRow?.id,
-      message: `Created Silang pilot request ${requestRef} and offer comparison ${rfqRef} (Supplier A, B, C).`,
-    };
-  }
 
   if (mode === 'from_bom' && bomRequestId && /^[0-9a-f-]{36}$/i.test(bomRequestId)) {
     const { data: bomReq } = await supabase

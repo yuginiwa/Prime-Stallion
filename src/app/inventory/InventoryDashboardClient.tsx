@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { formatShortDate, type UserRole } from '@/domain/cashflow';
 import {
   evaluateDemandAndSupply,
@@ -9,7 +9,6 @@ import {
   isToolOverdue,
 } from '@/domain/inventory';
 import type { InventoryDataset } from '@/lib/inventory/dal';
-import { seedSilangInventoryPilotAction } from './actions';
 import styles from '@/app/estimates/estimates.module.css';
 import inv from './inventory.module.css';
 
@@ -24,18 +23,10 @@ export function InventoryDashboardClient({
   todayIso: string;
   initialLocationId?: string;
 }) {
-  const canEdit = role === 'admin' || role === 'encoder';
-  const defaultLoc =
-    initialLocationId ||
-    dataset.locations.find((l) => l.code === 'ST-SILANG')?.id ||
-    dataset.locations[0]?.id ||
-    '';
+  const defaultLoc = initialLocationId || dataset.locations[0]?.id || '';
 
   const [locationId, setLocationId] = useState(defaultLoc);
   const [search, setSearch] = useState('');
-  const [pilotMsg, setPilotMsg] = useState('');
-  const [pilotErr, setPilotErr] = useState('');
-  const [pending, startTransition] = useTransition();
 
   const selectedLocation = dataset.locations.find((l) => l.id === locationId) ?? null;
   const itemMap = new Map(dataset.items.map((i) => [i.id, i]));
@@ -129,29 +120,25 @@ export function InventoryDashboardClient({
   const overdueToolsCount = dataset.tools.filter((t) => isToolOverdue(t, todayIso)).length;
 
   const primaryRisk = itemsAtRisk[0] ?? null;
-  const workCodeLabel = locDemands[0]?.work_code || 'FIN-01';
-  const zoneLabel = locDemands[0]?.zone_name || 'Ground floor';
+  const workCodeLabel = locDemands[0]?.work_code || '';
+  const zoneLabel = locDemands[0]?.zone_name || '';
   const allReservedForWork =
     materialRows.length > 0 && materialRows.every((r) => r.free === 0 && r.reserved > 0);
-
-  const handleLoadPilot = () => {
-    setPilotErr('');
-    setPilotMsg('');
-    startTransition(async () => {
-      const res = await seedSilangInventoryPilotAction();
-      if (res.ok) setPilotMsg(res.message ?? 'Pilot loaded.');
-      else setPilotErr(res.error ?? 'Failed to load pilot.');
-    });
-  };
+  const isAdmin = role === 'admin';
 
   return (
     <>
       <div className={styles.pageHead}>
         <div>
-          <h1>{selectedLocation ? selectedLocation.name : 'Site inventory'}</h1>
+          <h1>{selectedLocation ? selectedLocation.name : 'Site & warehouse inventory'}</h1>
           <p className={styles.pageSub}>
-            {selectedLocation?.project_code || 'PS-026'} /{' '}
-            {selectedLocation?.project_name || 'Silang Residence'} · {zoneLabel} / {workCodeLabel} ·{' '}
+            {selectedLocation
+              ? `${selectedLocation.project_code || selectedLocation.code}${selectedLocation.project_name ? ` / ${selectedLocation.project_name}` : ''}`
+              : 'All locations'}
+            {zoneLabel || workCodeLabel
+              ? ` · ${[zoneLabel, workCodeLabel].filter(Boolean).join(' / ')}`
+              : ''}
+            {' · '}
             {formatShortDate(todayIso)}
           </p>
         </div>
@@ -174,29 +161,22 @@ export function InventoryDashboardClient({
         </div>
       )}
 
-      {dataset.schemaReady && dataset.balances.length === 0 && canEdit && (
+      {dataset.schemaReady && dataset.locations.length === 0 && (
         <div className={inv.goldBanner} style={{ marginBottom: '18px' }}>
           <div>
-            <h3>Ready for Silang Residence &amp; Carmona Pilot</h3>
+            <h3>Set up your first warehouse or site store</h3>
             <p>
-              Load the illustrative FIN-01 tile delivery (9 in store · 8 net issued · 11 inbound),
-              Carmona adhesive transfer (TR-0036), tools TL-0042..TL-0054, and count CT-0019 to
-              explore every screen immediately.
+              Register your locations and material catalog items in Settings before posting opening
+              stock or receiving deliveries.
             </p>
           </div>
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            disabled={pending}
-            onClick={handleLoadPilot}
-          >
-            {pending ? 'Loading pilot…' : 'Load Silang Pilot Data'}
-          </button>
+          {isAdmin && (
+            <Link href="/inventory/settings" className={styles.btnPrimary}>
+              Open Inventory Settings ›
+            </Link>
+          )}
         </div>
       )}
-
-      {pilotMsg && <div className={styles.statusOk}>{pilotMsg}</div>}
-      {pilotErr && <div className={styles.statusErr}>{pilotErr}</div>}
 
       {/* Location Switcher & Global Search */}
       <div className={styles.filterBar} style={{ marginBottom: '16px' }}>
@@ -222,17 +202,6 @@ export function InventoryDashboardClient({
           onChange={(e) => setSearch(e.target.value)}
           style={{ minWidth: '280px', flex: 1 }}
         />
-
-        {canEdit && dataset.schemaReady && dataset.balances.length > 0 && (
-          <button
-            type="button"
-            className={styles.btnOutline}
-            disabled={pending}
-            onClick={handleLoadPilot}
-          >
-            {pending ? 'Syncing…' : 'Refresh Pilot Sample'}
-          </button>
-        )}
       </div>
 
       {/* Concept 01: 4 Primary KPI Cards (counts of distinct items, never mixed units!) */}
@@ -243,7 +212,9 @@ export function InventoryDashboardClient({
             {materialRows.length} {materialRows.length === 1 ? 'item' : 'items'}
           </strong>
           <span className={styles.kpiHint}>
-            {zoneLabel} · {workCodeLabel}
+            {zoneLabel || workCodeLabel
+              ? [zoneLabel, workCodeLabel].filter(Boolean).join(' · ')
+              : selectedLocation?.name ?? 'All locations'}
           </span>
         </article>
 
@@ -309,8 +280,8 @@ export function InventoryDashboardClient({
               {materialRows.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ color: '#6b685d', textAlign: 'center', padding: '24px' }}>
-                    No material balances at this location yet. Receive goods or load the Silang
-                    pilot above.
+                    No material balances recorded at this location yet. Use Receive goods or Opening
+                    Stock Cutover to start tracking inventory.
                   </td>
                 </tr>
               ) : (

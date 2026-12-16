@@ -151,7 +151,6 @@ export function EstimateCalculatorClient({
 }) {
   const router = useRouter();
   const canEdit = role === 'admin' || role === 'encoder';
-  const hasApprovedRates = useMemo(() => rates.some((r) => r.status === 'approved'), [rates]);
 
   // Estimate metadata
   const [clientName, setClientName] = useState('');
@@ -160,17 +159,17 @@ export function EstimateCalculatorClient({
   const [leadRef, setLeadRef] = useState('');
   const [projectName, setProjectName] = useState('');
   const [projectType, setProjectType] = useState<EstimateProjectType>('residential_new');
-  const [municipality, setMunicipality] = useState('Silang');
-  const [province, setProvince] = useState('Cavite');
-  const [lotAreaText, setLotAreaText] = useState('100');
+  const [municipality, setMunicipality] = useState('');
+  const [province, setProvince] = useState('');
+  const [lotAreaText, setLotAreaText] = useState('');
   const [declaredTotalText, setDeclaredTotalText] = useState('');
-  const [clientBudgetText, setClientBudgetText] = useState('3500000');
+  const [clientBudgetText, setClientBudgetText] = useState('');
   const [budgetIncludesExtras, setBudgetIncludesExtras] = useState(false);
   const [areaSource, setAreaSource] = useState<AreaSource>('client_statement');
-  const [bedroomsText, setBedroomsText] = useState('3');
-  const [bathroomsText, setBathroomsText] = useState('2');
+  const [bedroomsText, setBedroomsText] = useState('');
+  const [bathroomsText, setBathroomsText] = useState('');
   const [isRestricted, setIsRestricted] = useState(false);
-  const [allowSampleRates, setAllowSampleRates] = useState(!hasApprovedRates);
+  const [allowSampleRates, setAllowSampleRates] = useState(false);
   const [assumptions, setAssumptions] = useState(
     'Preliminary layout subject to confirmed architectural plans, lot survey, and site ocular inspection.',
   );
@@ -400,60 +399,6 @@ export function EstimateCalculatorClient({
     budgetFitResult,
   ]);
 
-  const loadSilangSample = () => {
-    setClientName('Silang Sample Inquiry');
-    setProjectName('Two-Storey Residence — Silang');
-    setProjectType('residential_new');
-    setMunicipality('Silang');
-    setProvince('Cavite');
-    setLotAreaText('100');
-    setDeclaredTotalText('');
-    setClientBudgetText('3500000');
-    setAllowSampleRates(true);
-    setScenarios([
-      {
-        id: 'scen-silang',
-        label: 'Standard 140 m² (2-Storey)',
-        mode: 'known_area',
-        packageName: 'standard',
-        areaRows: [
-          makeAreaRow({
-            id: 's-gf',
-            levelLabel: 'Ground Floor',
-            description: 'Ground floor enclosed area',
-            areaText: '70',
-          }),
-          makeAreaRow({
-            id: 's-2f',
-            levelLabel: 'Second Floor',
-            description: 'Second floor enclosed area',
-            areaText: '70',
-          }),
-        ],
-        extraRows: [
-          makeExtraRow({
-            id: 's-fence',
-            description: 'Perimeter fence & vehicular gate',
-            coverageState: 'needs_pricing',
-            qtyText: '1',
-            unit: 'lot',
-            note: 'Confirm if included in client ₱3.5M budget',
-          }),
-          makeExtraRow({
-            id: 's-permits',
-            description: 'Building permit & HOA clearances',
-            coverageState: 'excluded',
-            qtyText: '1',
-            unit: 'lot',
-            suppliedBy: 'Client / Separate billing',
-          }),
-        ],
-      },
-    ]);
-    setActiveScenIdx(0);
-    setFeedback(null);
-  };
-
   const applyBudgetFitToTwoFloors = () => {
     if (!budgetFitResult || budgetFitResult.maxAreaHundredths <= 0) return;
     const half = Math.floor(budgetFitResult.maxAreaHundredths / 2);
@@ -551,9 +496,6 @@ export function EstimateCalculatorClient({
         </div>
 
         <div className={styles.actions}>
-          <button type="button" className={styles.btnOutline} onClick={loadSilangSample}>
-            Load Silang 140 m² / ₱3.5M sample
-          </button>
           {canEdit && (
             <>
               <button

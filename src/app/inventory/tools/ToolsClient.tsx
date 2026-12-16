@@ -70,7 +70,7 @@ export function ToolsClient({
         <div>
           <h1>Tool custody</h1>
           <p className={styles.pageSub}>
-            Silang Residence / {formatShortDate(todayIso)} · Assigned tools ({dataset.tools.length})
+            {formatShortDate(todayIso)} · Registered tools &amp; equipment ({dataset.tools.length})
           </p>
         </div>
 
@@ -171,7 +171,7 @@ export function ToolsClient({
             </label>
             <label className={styles.field}>
               <span className={styles.label}>Project code</span>
-              <input name="project_code" className={styles.input} defaultValue="PS-026" />
+              <input name="project_code" className={styles.input} placeholder="e.g. PS-001" />
             </label>
             <label className={styles.field}>
               <span className={styles.label}>Work area</span>
@@ -282,8 +282,8 @@ export function ToolsClient({
                 {dataset.tools.length === 0 ? (
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: '#6b685d' }}>
-                      No tools registered yet. Load the Silang pilot from Stock Home or register an
-                      asset above.
+                      No tools registered yet. Click &ldquo;+ Register asset&rdquo; above to add
+                      your first tool or rented equipment.
                     </td>
                   </tr>
                 ) : (

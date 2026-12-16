@@ -58,13 +58,9 @@ export function MovementsClient({
     initialTab === 'receive' ? 'receive' : initialTab === 'opening' ? 'opening' : 'issue-return',
   );
 
-  // Pick default Silang FIN-01 Tile balance & demand
-  const defaultLoc =
-    dataset.locations.find((l) => l.code === 'ST-SILANG') ?? dataset.locations[0] ?? null;
-  const defaultDemand =
-    dataset.demands.find((d) => d.work_code === 'FIN-01' && d.required_lot_shade === 'Shade A') ??
-    dataset.demands[0] ??
-    null;
+  // Default to first available location & open work package demand
+  const defaultLoc = dataset.locations[0] ?? null;
+  const defaultDemand = dataset.demands[0] ?? null;
 
   const [selectedDemandId, setSelectedDemandId] = useState(defaultDemand?.id ?? '');
   const activeDemand =
@@ -86,8 +82,8 @@ export function MovementsClient({
     null;
 
   // Card 1 & 2 state (Storekeeper Issue -> Foreman Confirm)
-  const [issueRecipient, setIssueRecipient] = useState('Floor finish crew');
-  const [issueQty, setIssueQty] = useState('2');
+  const [issueRecipient, setIssueRecipient] = useState('');
+  const [issueQty, setIssueQty] = useState('1');
   const [issueReviewed, setIssueReviewed] = useState(false);
   const [issueSubKey, setIssueSubKey] = useState(() => makeSubKey('IS'));
 
@@ -106,13 +102,13 @@ export function MovementsClient({
   // Receive tab state (Procurement receipt or Direct Issue I11)
   const [recLocId, setRecLocId] = useState(defaultLoc?.id ?? '');
   const [recItemId, setRecItemId] = useState(activeItem?.id ?? '');
-  const [recLot, setRecLot] = useState('Shade A');
-  const [recBin, setRecBin] = useState('B-02');
-  const [recQty, setRecQty] = useState('14');
-  const [recRejected, setRecRejected] = useState('2');
+  const [recLot, setRecLot] = useState('');
+  const [recBin, setRecBin] = useState(defaultLoc?.default_bin || 'B-01');
+  const [recQty, setRecQty] = useState('1');
+  const [recRejected, setRecRejected] = useState('0');
   const [recDirectIssue, setRecDirectIssue] = useState(false);
   const [recSourceKey, setRecSourceKey] = useState('');
-  const [recRecipient, setRecRecipient] = useState('Floor finish crew');
+  const [recRecipient, setRecRecipient] = useState('');
 
   // Offline draft queue (Waiting to sync)
   const [offlineDrafts, setOfflineDrafts] = useState<OfflineDraft[]>(readStoredDrafts);
@@ -184,7 +180,7 @@ export function MovementsClient({
     }
   };
 
-  const projCode = activeDemand?.project_code || 'PS-026';
+  const projCode = activeDemand?.project_code || defaultLoc?.project_code || 'SITE';
 
   return (
     <>
@@ -192,9 +188,12 @@ export function MovementsClient({
         <div>
           <h1>Issue and return materials</h1>
           <p className={styles.pageSub}>
-            {projCode} / {activeDemand?.project_name || 'Silang Residence'} ·{' '}
-            {activeDemand?.zone_name || 'Ground floor'} / {activeDemand?.work_code || 'FIN-01'} ·{' '}
-            {activeItem ? `${activeItem.material_code} ${activeItem.name.toLowerCase()}` : 'Materials'}
+            {activeDemand
+              ? `${activeDemand.project_code} / ${activeDemand.project_name} · ${activeDemand.zone_name} / ${activeDemand.work_code}`
+              : defaultLoc
+                ? `${defaultLoc.name} (${defaultLoc.code})`
+                : 'Register a location & catalog item in Settings to begin'}
+            {activeItem ? ` · ${activeItem.material_code} ${activeItem.name.toLowerCase()}` : ''}
           </p>
         </div>
 

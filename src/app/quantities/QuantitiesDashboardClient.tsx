@@ -178,7 +178,7 @@ export function QuantitiesDashboardClient({
                       <>
                         No BOQ &amp; BOM packages yet.{' '}
                         <Link href="/quantities/new" style={{ color: '#1d3b66', fontWeight: 700 }}>
-                          Start the Silang Residence Floor Finishes Pilot ›
+                          Create your first BOQ &amp; BOM Package ›
                         </Link>
                       </>
                     ) : (

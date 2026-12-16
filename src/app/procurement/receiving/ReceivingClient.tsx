@@ -45,10 +45,8 @@ export function ReceivingClient({
     ? dataset.orderLines.filter((l) => l.order_id === activeOrder.id)
     : [];
 
-  const [drRef, setDrRef] = useState('DR-0216');
-  const [deliveryPoint, setDeliveryPoint] = useState(
-    activeOrder?.delivery_point || 'Silang · Ground floor',
-  );
+  const [drRef, setDrRef] = useState('');
+  const [deliveryPoint, setDeliveryPoint] = useState(activeOrder?.delivery_point || '');
   const [receivedDate, setReceivedDate] = useState(dataset.todayIso);
   const [damagePhotos, setDamagePhotos] = useState('0');
   const [activeLineIdx, setActiveLineIdx] = useState(0);

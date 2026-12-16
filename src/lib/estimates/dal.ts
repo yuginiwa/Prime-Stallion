@@ -1,6 +1,5 @@
 import 'server-only';
 import {
-  SAMPLE_EXAMPLE_RATES,
   canAccessEstimate,
   type EstimateEventRow,
   type EstimateFileRow,
@@ -117,7 +116,7 @@ export async function getRatesDataset(nextPath = '/estimates/settings/rates'): P
   const todayIso = getManilaTodayIso();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return { rates: SAMPLE_EXAMPLE_RATES, todayIso, schemaReady: false };
+    return { rates: [], todayIso, schemaReady: false };
   }
 
   const { data, error } = await supabase
@@ -129,12 +128,12 @@ export async function getRatesDataset(nextPath = '/estimates/settings/rates'): P
     .order('municipality', { ascending: true });
 
   if (error) {
-    return { rates: SAMPLE_EXAMPLE_RATES, todayIso, schemaReady: false };
+    return { rates: [], todayIso, schemaReady: false };
   }
 
   const rates = ((data ?? []) as RateVersionRow[]).map(normalizeRateRow);
   return {
-    rates: rates.length > 0 ? rates : SAMPLE_EXAMPLE_RATES,
+    rates,
     todayIso,
     schemaReady: true,
   };
@@ -147,7 +146,7 @@ export async function getEstimatesDashboardDataset(
   const todayIso = getManilaTodayIso();
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return { estimates: [], rates: SAMPLE_EXAMPLE_RATES, todayIso, schemaReady: false };
+    return { estimates: [], rates: [], todayIso, schemaReady: false };
   }
 
   const [estRes, revRes, scenRes, ratesRes, profilesRes] = await Promise.all([
@@ -176,7 +175,7 @@ export async function getEstimatesDashboardDataset(
   ]);
 
   if (estRes.error || ratesRes.error) {
-    return { estimates: [], rates: SAMPLE_EXAMPLE_RATES, todayIso, schemaReady: false };
+    return { estimates: [], rates: [], todayIso, schemaReady: false };
   }
 
   const rates = ((ratesRes.data ?? []) as RateVersionRow[]).map(normalizeRateRow);
@@ -230,7 +229,7 @@ export async function getEstimatesDashboardDataset(
 
   return {
     estimates: list,
-    rates: rates.length > 0 ? rates : SAMPLE_EXAMPLE_RATES,
+    rates,
     todayIso,
     schemaReady: true,
   };
@@ -332,7 +331,7 @@ export async function getEstimateDetail(
     linesByScenario,
     events: (eventsRes.data ?? []) as EstimateEventRow[],
     files: (filesRes.data ?? []) as EstimateFileRow[],
-    rates: rates.length > 0 ? rates : SAMPLE_EXAMPLE_RATES,
+    rates,
     actorNames,
     todayIso,
   };
