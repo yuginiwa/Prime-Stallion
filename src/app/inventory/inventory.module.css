@@ -1,8 +1,9 @@
 /* Inventory visual components matching Concepts 01–05 */
 
 .goldBanner {
-  background: #fbf3e0;
-  border: 1px solid #ead4a0;
+  background: #fef8ea;
+  border: 1px solid #ebd193;
+  border-left: 4px solid #c09036;
   border-radius: 12px;
   padding: 18px 22px;
   display: flex;
@@ -42,14 +43,15 @@
 
 .phoneCard {
   background: #ffffff;
-  border: 3px solid #1b1c19;
-  border-radius: 24px;
+  border: 1px solid #d9dad4;
+  border-top: 4px solid #1c1d1b;
+  border-radius: 16px;
   padding: 20px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
-  box-shadow: 0 8px 24px rgba(17, 18, 16, 0.06);
+  box-shadow: 0 6px 20px rgba(21, 23, 16, 0.06);
 }
 
 .phoneTop {
@@ -319,17 +321,20 @@
 
 .queueMini {
   background: #ffffff;
-  border: 1px solid #d6d4cb;
-  border-radius: 10px;
-  padding: 12px 14px;
+  border: 1px solid #e2e2dd;
+  border-radius: 12px;
+  padding: 14px 16px;
   text-decoration: none;
   color: inherit;
   display: grid;
   gap: 4px;
+  box-shadow: 0 2px 5px rgba(21, 23, 16, 0.025);
+  transition: border-color 0.14s, background-color 0.14s;
 }
 
 .queueMini:hover {
-  border-color: #9e8a5c;
+  border-color: #c09036;
+  background: #fffaf0;
 }
 
 .queueMiniLabel {

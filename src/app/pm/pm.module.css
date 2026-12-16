@@ -43,9 +43,14 @@
   grid-template-columns: 76px minmax(0, 1.8fr) minmax(100px, 0.8fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 13px 0;
-  border-bottom: 1px solid #eceae2;
+  padding: 13px 8px;
+  border-bottom: 1px solid #efeee8;
+  border-radius: 6px;
   font-size: 0.9rem;
+}
+
+.attentionRow:hover {
+  background: #fffaf0;
 }
 
 .attentionRow:last-child {
@@ -64,29 +69,30 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 6px;
   background: #ffffff;
-  border: 1px solid #d6d4cb;
-  border-radius: 8px;
+  border: 1px solid #e2e2dd;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(21, 23, 16, 0.02);
 }
 
 .subNavLink {
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #5b5a52;
+  color: #626562;
   text-decoration: none;
 }
 
 .subNavLink:hover {
-  background: #f3f1ea;
-  color: #111210;
+  background: #f4f3ee;
+  color: #1c1d1b;
 }
 
 .subNavLinkActive {
-  background: #111210;
-  color: #dfbd77;
+  background: #1c1d1b;
+  color: #e5bd6e;
 }
 
 .ganttWrap {
@@ -128,12 +134,14 @@
 
 .phoneCard {
   background: #ffffff;
-  border: 2px solid #111210;
-  border-radius: 22px;
-  padding: 18px;
+  border: 1px solid #d9dad4;
+  border-top: 4px solid #1c1d1b;
+  border-radius: 16px;
+  padding: 20px;
   display: grid;
   gap: 12px;
   align-content: start;
+  box-shadow: 0 6px 20px rgba(21, 23, 16, 0.06);
 }
 
 .segBar {

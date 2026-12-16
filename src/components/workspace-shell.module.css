@@ -1,0 +1,497 @@
+.shell {
+  --ws-gold: #e5bd6e;
+  --ws-gold-strong: #c09036;
+  --ws-ink: #1c1d1b;
+  --ws-border: #e2e2dd;
+  --ws-mute: #626562;
+  --ws-page: #f6f6f3;
+  min-height: 100svh;
+  background: var(--ws-page);
+  color: var(--ws-ink);
+  font: 1rem/1.45 var(--font-dm), Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.wrap {
+  width: min(1360px, 100% - clamp(24px, 4vw, 56px));
+  margin-inline: auto;
+}
+
+/* ==================== TIER 1: DARK WORKSPACE TOP BAR ==================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: #141513;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.topbarInner {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+}
+
+.brandGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #ffffff;
+  font: 700 0.96rem/1 var(--font-dm), Arial, sans-serif;
+  letter-spacing: 1.3px;
+  white-space: nowrap;
+}
+
+.brandLink:hover {
+  color: var(--ws-gold);
+}
+
+.horse {
+  width: 34px;
+  height: 36px;
+  flex: none;
+  display: inline-block;
+  background: url('/brand/prime-stallion.png') left center / auto 100% no-repeat;
+  clip-path: polygon(
+    6% 48%,
+    14% 29%,
+    30% 16%,
+    56% 7%,
+    89% 4%,
+    78% 16%,
+    100% 39%,
+    96% 48%,
+    69% 43%,
+    72% 75%,
+    82% 86%,
+    54% 95%,
+    24% 86%,
+    25% 57%
+  );
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  background: #44453f;
+  flex: none;
+}
+
+.toolTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ws-gold);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+}
+
+.toolTagIcon {
+  width: 17px;
+  height: 17px;
+  color: var(--ws-gold);
+  flex: none;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Quick Tool Switcher */
+.switcherWrap {
+  position: relative;
+}
+
+.switcherBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #353631;
+  background: #1d1e1b;
+  color: #e8e7df;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.switcherBtn:hover {
+  border-color: var(--ws-gold);
+  color: var(--ws-gold);
+  background: #232420;
+}
+
+.switcherKbd {
+  font: 600 0.72rem/1 var(--font-dm), Arial, sans-serif;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b7b8ae;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.switcherPopup {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  width: min(360px, 92vw);
+  background: #ffffff;
+  border: 1px solid var(--ws-border);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(17, 18, 16, 0.22);
+  color: var(--ws-ink);
+  overflow: hidden;
+}
+
+.switcherSearchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #ecebe5;
+  color: var(--ws-mute);
+}
+
+.switcherSearchBox input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  font-size: 0.88rem;
+  color: var(--ws-ink);
+}
+
+.switcherSearchBox input:focus-visible {
+  outline: none;
+}
+
+.switcherList {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+}
+
+.switcherItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--ws-ink);
+  font-size: 0.88rem;
+  transition: background-color 0.12s;
+}
+
+.switcherItem:hover {
+  background: #fffaf0;
+}
+
+.switcherItemActive {
+  background: #f5efe0;
+}
+
+.switcherIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #f2f2ed;
+  color: #426887;
+  flex: none;
+}
+
+.switcherItemText {
+  min-width: 0;
+  flex: 1;
+}
+
+.switcherItemText strong {
+  display: block;
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+.switcherItemText small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ws-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.switcherFoot {
+  padding: 8px 10px;
+  border-top: 1px solid #ecebe5;
+  background: #faf9f5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.switcherFootLink {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #855812;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.switcherFootLink:hover {
+  text-decoration: underline;
+}
+
+/* Account Button & Dropdown */
+.accountWrap {
+  position: relative;
+}
+
+.accountBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: #ffffff;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.accountBtn:hover {
+  color: var(--ws-gold);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 34px;
+  width: 34px;
+  color: #332614;
+  background: #ecd094;
+  font-size: 0.82rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.accountMeta {
+  line-height: 1.2;
+}
+
+.accountMeta strong {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.accountMeta small {
+  display: block;
+  font-size: 0.74rem;
+  color: #b7b8ae;
+  text-transform: capitalize;
+}
+
+.accountPopup {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  min-width: 224px;
+  padding: 6px;
+  border: 1px solid var(--ws-border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ws-ink);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+}
+
+.popupItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 0.88rem;
+  color: var(--ws-ink);
+  cursor: pointer;
+}
+
+.popupItem:hover {
+  background: var(--ws-page);
+  color: #855812;
+}
+
+/* ==================== TIER 2: WHITE MODULE TAB BAR ==================== */
+.navBar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--ws-border);
+  position: sticky;
+  top: 62px;
+  z-index: 50;
+}
+
+.navScroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.navScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.navTab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 12px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--ws-mute);
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.navTab:hover {
+  color: var(--ws-ink);
+}
+
+.navTabActive {
+  color: var(--ws-ink);
+  font-weight: 700;
+}
+
+.navTabActive::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ws-gold-strong);
+}
+
+/* ==================== CONTENT & TIER 3 SUB-NAV ==================== */
+.content {
+  flex: 1;
+  padding: clamp(20px, 2.8vw, 32px) 0 64px;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.subNavBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--ws-border);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(21, 23, 16, 0.02);
+}
+
+.subNavPill {
+  padding: 7px 13px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ws-mute);
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s;
+}
+
+.subNavPill:hover {
+  background: #f4f3ee;
+  color: var(--ws-ink);
+}
+
+.subNavPillActive {
+  background: #1c1d1b;
+  color: var(--ws-gold);
+}
+
+/* ==================== PRINT & RESPONSIVE ==================== */
+@media print {
+  .topbar,
+  .navBar,
+  .subNavBar {
+    display: none !important;
+  }
+  .shell {
+    background: #ffffff;
+  }
+  .wrap {
+    width: 100%;
+  }
+  .content {
+    padding: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .brandName,
+  .switcherKbd {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .topbarInner {
+    height: 56px;
+    gap: 8px;
+  }
+  .navBar {
+    top: 56px;
+  }
+  .horse {
+    width: 30px;
+    height: 32px;
+  }
+  .divider {
+    display: none;
+  }
+  .toolTag {
+    font-size: 0.86rem;
+  }
+  .accountMeta,
+  .accountChevron,
+  .switcherLabel {
+    display: none;
+  }
+  .switcherBtn {
+    padding: 0 9px;
+  }
+  .navTab {
+    padding: 11px 10px;
+    font-size: 0.83rem;
+  }
+}

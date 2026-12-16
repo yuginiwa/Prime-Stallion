@@ -5,16 +5,17 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: #141513;
-  color: #f7f5ef;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: linear-gradient(108deg, #161714, #252620);
+  color: #ffffff;
   font-weight: 700;
+  box-shadow: 0 4px 14px rgba(17, 18, 16, 0.12);
 }
 
 .darkBarValue {
-  font-size: 1.3rem;
-  color: #dfbd77;
+  font-size: 1.32rem;
+  color: #e5bd6e;
   font-variant-numeric: tabular-nums;
 }
 
@@ -125,9 +126,10 @@
   align-items: center;
   gap: 14px;
   padding: 16px 20px;
-  border-radius: 10px;
-  background: #fbf3e4;
-  border: 1px solid #e5c68a;
+  border-radius: 12px;
+  background: #fef8ea;
+  border: 1px solid #ebd193;
+  border-left: 4px solid #c09036;
   color: #4b310a;
 }
 

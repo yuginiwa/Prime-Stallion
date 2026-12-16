@@ -32,16 +32,18 @@
 
 .card {
   background: #ffffff;
-  border: 1px solid #d6d4cb;
+  border: 1px solid #e2e2dd;
   border-radius: 12px;
   padding: 18px;
   display: grid;
   gap: 14px;
+  box-shadow: 0 2px 6px rgba(21, 23, 16, 0.025);
 }
 
 .amountHero {
-  font: 800 1.85rem/1.1 var(--font-space), Arial, sans-serif;
-  color: #111210;
+  font: 700 1.85rem/1.1 var(--font-dm), Arial, sans-serif;
+  letter-spacing: -0.025em;
+  color: #1c1d1b;
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,13 +155,15 @@
 }
 
 /* Concept 02 — Find a receipt */
-.searchCard {
+.searchCard,
+.receiptGroupCard {
   background: #ffffff;
-  border: 1px solid #d6d4cb;
+  border: 1px solid #e2e2dd;
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 18px 20px;
   display: grid;
   gap: 12px;
+  box-shadow: 0 2px 6px rgba(21, 23, 16, 0.025);
 }
 
 .searchBarRow {
@@ -167,15 +171,6 @@
   grid-template-columns: minmax(220px, 1.4fr) minmax(150px, 0.8fr) minmax(160px, 0.9fr) auto auto;
   gap: 10px;
   align-items: end;
-}
-
-.receiptGroupCard {
-  background: #ffffff;
-  border: 1px solid #d6d4cb;
-  border-radius: 12px;
-  padding: 18px;
-  display: grid;
-  gap: 12px;
 }
 
 .receiptGroupHead {
@@ -219,20 +214,25 @@
 }
 
 .queueTab {
-  padding: 7px 12px;
+  padding: 7px 13px;
   border-radius: 8px;
-  border: 1px solid #d6d4cb;
+  border: 1px solid #d9dad4;
   background: #ffffff;
-  color: #5b5a52;
+  color: #626562;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
 }
 
+.queueTab:hover {
+  border-color: #c09036;
+  background: #fffaf0;
+}
+
 .queueTabActive {
-  background: #111210;
-  border-color: #111210;
-  color: #dfbd77;
+  background: #1c1d1b;
+  border-color: #1c1d1b;
+  color: #e5bd6e;
 }
 
 .previewFrame {
