@@ -30,7 +30,15 @@ export async function proxy(request: NextRequest) {
     pathname === '/procurement' ||
     pathname.startsWith('/procurement/') ||
     pathname === '/inventory' ||
-    pathname.startsWith('/inventory/');
+    pathname.startsWith('/inventory/') ||
+    pathname === '/attendance' ||
+    pathname.startsWith('/attendance/') ||
+    pathname === '/payroll' ||
+    pathname.startsWith('/payroll/') ||
+    pathname === '/me' ||
+    pathname.startsWith('/me/') ||
+    pathname === '/daily-reports' ||
+    pathname.startsWith('/daily-reports/');
   const isPrivateApi =
     pathname.startsWith('/api/cashflow') ||
     pathname.startsWith('/api/estimates') ||
@@ -38,7 +46,9 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/api/pm') ||
     pathname.startsWith('/api/quantities') ||
     pathname.startsWith('/api/procurement') ||
-    pathname.startsWith('/api/inventory');
+    pathname.startsWith('/api/inventory') ||
+    pathname.startsWith('/api/payroll') ||
+    pathname.startsWith('/api/daily-reports');
   const isLoginPage = pathname === '/login';
 
   const config = getSupabaseConfig();
@@ -128,5 +138,11 @@ export const config = {
     '/api/procurement/:path*',
     '/inventory/:path*',
     '/api/inventory/:path*',
+    '/attendance/:path*',
+    '/payroll/:path*',
+    '/me/:path*',
+    '/api/payroll/:path*',
+    '/daily-reports/:path*',
+    '/api/daily-reports/:path*',
   ],
 };

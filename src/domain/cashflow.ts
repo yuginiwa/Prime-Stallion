@@ -355,12 +355,20 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
     trimmed === '/procurement' ||
     trimmed.startsWith('/procurement/') ||
     trimmed === '/inventory' ||
-    trimmed.startsWith('/inventory/');
+    trimmed.startsWith('/inventory/') ||
+    trimmed === '/attendance' ||
+    trimmed.startsWith('/attendance/') ||
+    trimmed === '/payroll' ||
+    trimmed.startsWith('/payroll/') ||
+    trimmed === '/me' ||
+    trimmed.startsWith('/me/') ||
+    trimmed === '/daily-reports' ||
+    trimmed.startsWith('/daily-reports/');
   if (!allowedPrefix) return '/portal';
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
     return '/portal';
   }
-  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities|procurement|inventory)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities|procurement|inventory|attendance|payroll|me|daily-reports)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     return '/portal';
   }
   return trimmed;

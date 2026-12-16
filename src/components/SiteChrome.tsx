@@ -44,7 +44,15 @@ function isInternalPortalRoute(pathname: string) {
     pathname === '/procurement' ||
     pathname.startsWith('/procurement/') ||
     pathname === '/inventory' ||
-    pathname.startsWith('/inventory/')
+    pathname.startsWith('/inventory/') ||
+    pathname === '/attendance' ||
+    pathname.startsWith('/attendance/') ||
+    pathname === '/payroll' ||
+    pathname.startsWith('/payroll/') ||
+    pathname === '/me' ||
+    pathname.startsWith('/me/') ||
+    pathname === '/daily-reports' ||
+    pathname.startsWith('/daily-reports/')
   );
 }
 

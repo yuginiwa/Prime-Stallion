@@ -33,10 +33,31 @@ export default async function InternalToolsHubPage() {
   let invTrackedItemsCount = 0;
   let invToolsOutCount = 0;
   let invReady = false;
+  let payWorkersCount = 0;
+  let payOpenExceptionsCount = 0;
+  let payReady = false;
+  let dcrTotalCount = 0;
+  let dcrPendingReviewCount = 0;
+  let dcrReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes, qtnRes, pmRes, pmRepRes, qtyRes, prRes, poRes, invItemRes, invToolRes] =
-      await Promise.all([
+    const [
+      projRes,
+      accRes,
+      estRes,
+      qtnRes,
+      pmRes,
+      pmRepRes,
+      qtyRes,
+      prRes,
+      poRes,
+      invItemRes,
+      invToolRes,
+      payWorkerRes,
+      payExcRes,
+      dcrRes,
+      dcrPendRes,
+    ] = await Promise.all([
         supabase
           .from('cf_projects')
           .select('id, status, is_archived')
@@ -75,6 +96,16 @@ export default async function InternalToolsHubPage() {
           .from('inv_tools')
           .select('id, status')
           .in('status', ['checked_out', 'under_inspection', 'missing']),
+        supabase.from('pay_workers').select('id').eq('is_active', true),
+        supabase
+          .from('pay_time_segments')
+          .select('id')
+          .in('review_status', ['needs_confirmation', 'pending_review', 'disputed']),
+        supabase.from('dcr_reports').select('id'),
+        supabase
+          .from('dcr_reports')
+          .select('id')
+          .in('status', ['submitted', 'in_review', 'partially_verified', 'returned']),
       ]);
 
     if (!projRes.error && projRes.data) {
@@ -120,6 +151,16 @@ export default async function InternalToolsHubPage() {
       invReady = true;
       invTrackedItemsCount = invItemRes.data.length;
       invToolsOutCount = invToolRes.data?.length ?? 0;
+    }
+    if (!payWorkerRes.error && payWorkerRes.data) {
+      payReady = true;
+      payWorkersCount = payWorkerRes.data.length;
+      payOpenExceptionsCount = payExcRes.data?.length ?? 0;
+    }
+    if (!dcrRes.error && dcrRes.data) {
+      dcrReady = true;
+      dcrTotalCount = dcrRes.data.length;
+      dcrPendingReviewCount = dcrPendRes.data?.length ?? 0;
     }
   }
 
@@ -407,6 +448,76 @@ export default async function InternalToolsHubPage() {
                 </span>
               </div>
             </Link>
+
+            <Link href="/payroll" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Payroll &amp; Attendance</h2>
+                  <span className={styles.toolBadge}>Crew &amp; Wages</span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Record daily crew attendance on mobile, verify multi-site hours &amp; overtime,
+                  run two-person approved pay runs with project splits, settle payments with Cash
+                  Flow proof, and deliver private payslips.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {payReady ? (
+                    <>
+                      <span>
+                        Active workers: <strong>{payWorkersCount}</strong>
+                      </span>
+                      <span>
+                        Time exceptions: <strong>{payOpenExceptionsCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Payroll console ready · Run migration 012 to persist attendance</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Payroll &amp; Attendance</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/daily-reports" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Daily Construction Reports</h2>
+                  <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
+                    Site Diary &amp; Progress
+                  </span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Capture daily site work claims, weather disruptions, and photo evidence on
+                  mobile; run split engineer verifications, internal A4 site reports, and
+                  client-safe progress updates.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {dcrReady ? (
+                    <>
+                      <span>
+                        Reports filed: <strong>{dcrTotalCount}</strong>
+                      </span>
+                      <span>
+                        Awaiting review: <strong>{dcrPendingReviewCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Site diary inbox ready · Run migration 013 to persist reports</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Daily Reports</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
           </div>
         </section>
 
@@ -474,6 +585,30 @@ export default async function InternalToolsHubPage() {
                 <p className={styles.utilityDesc}>
                   Configure warehouses, site stores, material pack conversions, ownership controls,
                   and minimum stock thresholds.
+                </p>
+              </Link>
+            )}
+
+            <Link href="/me/payslips" className={styles.utilityCard}>
+              <h3 className={styles.utilityTitle}>
+                <span>My Payslips &amp; Time</span>
+                <span aria-hidden="true">›</span>
+              </h3>
+              <p className={styles.utilityDesc}>
+                View your own verified attendance logs, private pay statements, payment status, and
+                report any discrepancy.
+              </p>
+            </Link>
+
+            {isAdmin && (
+              <Link href="/payroll/settings" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>Payroll Roster, Rates &amp; Rules</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Manage worker profiles, dated rate versions, pay rule references, cash advances,
+                  and site access assignments.
                 </p>
               </Link>
             )}
