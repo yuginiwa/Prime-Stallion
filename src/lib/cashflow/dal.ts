@@ -86,8 +86,9 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
     supabase
       .from('cf_projects')
       .select(
-        'id, code, name, portfolio_slug, client_name, location, project_type, status, contract_amount_cents, budget_cents, retention_pct, start_date, target_end_date',
+        'id, code, name, portfolio_slug, client_name, location, project_type, status, contract_amount_cents, budget_cents, retention_pct, start_date, target_end_date, is_archived, archived_at, archived_by, archive_reason',
       )
+      .order('is_archived', { ascending: true })
       .order('status', { ascending: true })
       .order('name', { ascending: true }),
     supabase
@@ -135,8 +136,9 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
       .order('created_at', { ascending: false }),
   ]);
 
-  // Graceful fallback to v1 columns if v2 migration hasn't been applied yet
+  // Graceful fallback to earlier columns if migrations 002 or 003 haven't been applied yet
   let accounts: AccountRow[] = (accountsV2Res.data ?? []) as AccountRow[];
+  let projects: ProjectRow[] = (projectsRes.data ?? []) as ProjectRow[];
   let transactions: TransactionRow[] = (txnsV2Res.data ?? []) as TransactionRow[];
   const v2SchemaReady = !accountsV2Res.error && !txnsV2Res.error && !openItemsRes.error;
 
@@ -147,6 +149,17 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
       .order('is_archived', { ascending: true })
       .order('name', { ascending: true });
     accounts = (fallbackAcc.data ?? []) as AccountRow[];
+  }
+
+  if (projectsRes.error) {
+    const fallbackProj = await supabase
+      .from('cf_projects')
+      .select(
+        'id, code, name, portfolio_slug, client_name, location, project_type, status, contract_amount_cents, budget_cents, retention_pct, start_date, target_end_date',
+      )
+      .order('status', { ascending: true })
+      .order('name', { ascending: true });
+    projects = (fallbackProj.data ?? []) as ProjectRow[];
   }
 
   if (txnsV2Res.error) {
@@ -163,8 +176,9 @@ export async function getCashflowDataset(nextPath = '/cashflow'): Promise<Cashfl
 
   return {
     accounts,
-    projects: ((projectsRes.data ?? []) as ProjectRow[]).map((p) => ({
+    projects: projects.map((p) => ({
       ...p,
+      is_archived: Boolean(p.is_archived),
       retention_pct: Number(p.retention_pct ?? 0),
     })),
     categories: (categoriesRes.data ?? []) as CategoryRow[],

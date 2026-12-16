@@ -14,6 +14,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
    - Adds `trg_guard_account_archive` to prevent archiving funded accounts or accounts with pending checks/movements.
    - Adds `project_accounts`, `wallet_requests`, `transaction_drafts`, `open_items`, `item_settlements`, `project_change_orders`, `project_memberships`, and atomic settlement RPC `public.cf_allocate_settlement`.
    - Applies strict RLS policies with zero `anon` access.
+4. Then run [`supabase/migrations/003_project_soft_delete.sql`](./supabase/migrations/003_project_soft_delete.sql) in **SQL Editor**:
+   - Adds non-destructive soft-delete columns (`is_archived`, `archived_at`, `archived_by`, `archive_reason`) to `cf_projects`.
+   - Adds `trg_prevent_project_delete` to block permanent `DELETE` of projects forever so removed projects remain recoverable in the database and historical ledger/reports stay intact.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

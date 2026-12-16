@@ -201,6 +201,7 @@ export function TransactionsClient({
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.code} · {p.name}
+                {p.is_archived ? ' (Removed)' : ''}
               </option>
             ))}
           </select>

@@ -50,6 +50,10 @@ export type ProjectRow = {
   retention_pct: number;
   start_date: string | null;
   target_end_date: string | null;
+  is_archived?: boolean;
+  archived_at?: string | null;
+  archived_by?: string | null;
+  archive_reason?: string | null;
 };
 
 export type ProjectAccountRow = {
@@ -583,6 +587,12 @@ export const voidTransactionSchema = z.object({
   void_reason: z.string().trim().min(3, 'Enter a reason (at least 3 characters) to void this entry.').max(300),
 });
 
+export const archiveProjectSchema = z.object({
+  id: z.string().uuid('Invalid project ID.'),
+  archive: z.boolean(),
+  archive_reason: z.string().trim().max(300).default(''),
+});
+
 export const updateUserRoleSchema = z.object({
   user_id: z.string().uuid('Invalid user ID.'),
   role: z.enum(['admin', 'encoder', 'viewer']),
@@ -669,6 +679,26 @@ export function checkAccountArchivable(account: AccountBalance): {
     return {
       allowed: false,
       reason: `Cannot archive "${account.name}" while ${account.pendingCount} pending check/movement${account.pendingCount === 1 ? ' is' : 's are'} unresolved.`,
+    };
+  }
+  return { allowed: true };
+}
+
+/** Soft-delete guard for projects: keeps PS-OVERHEAD intact and protects live site wallet cash. */
+export function checkProjectArchivable(project: ProjectCashPosition): {
+  allowed: boolean;
+  reason?: string;
+} {
+  if (project.code.toUpperCase() === 'PS-OVERHEAD') {
+    return {
+      allowed: false,
+      reason: 'The built-in Company Overhead (PS-OVERHEAD) cost center cannot be removed.',
+    };
+  }
+  if (project.siteCashCents !== 0) {
+    return {
+      allowed: false,
+      reason: `Cannot remove "${project.name}" while its dedicated site wallet still holds ${formatPhp(project.siteCashCents)}. Transfer remaining site cash back to a company account first.`,
     };
   }
   return { allowed: true };

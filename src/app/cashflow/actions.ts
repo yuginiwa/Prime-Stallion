@@ -4,8 +4,11 @@ import { revalidatePath } from 'next/cache';
 import {
   ALLOWED_RECEIPT_MIMES,
   MAX_RECEIPT_BYTES,
+  archiveProjectSchema,
   checkAccountArchivable,
+  checkProjectArchivable,
   computeAccountBalances,
+  computeProjectPositions,
   createAccountSchema,
   createOpenItemSchema,
   createProjectSchema,
@@ -16,6 +19,7 @@ import {
   updateUserRoleSchema,
   voidTransactionSchema,
   type AccountRow,
+  type ProjectRow,
   type ProjectStatus,
   type TransactionRow,
 } from '@/domain/cashflow';
@@ -984,6 +988,113 @@ export async function updateProjectStatusAction(
 
   revalidatePath('/cashflow', 'layout');
   return { ok: true, message: 'Project status updated.' };
+}
+
+export async function toggleArchiveProjectAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const session = await requireCashflowSession({
+    roles: ['admin'],
+    nextPath: '/cashflow/projects',
+  });
+
+  const parsed = archiveProjectSchema.safeParse({
+    id: String(formData.get('id') ?? ''),
+    archive: formData.get('archive') === 'true',
+    archive_reason: String(formData.get('archive_reason') ?? ''),
+  });
+
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? 'Invalid project request.' };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, message: 'Database unavailable.' };
+
+  const { data: project, error: projErr } = await supabase
+    .from('cf_projects')
+    .select(
+      'id, code, name, portfolio_slug, client_name, location, project_type, status, contract_amount_cents, budget_cents, retention_pct, start_date, target_end_date',
+    )
+    .eq('id', parsed.data.id)
+    .maybeSingle<ProjectRow>();
+
+  if (projErr || !project) {
+    return { ok: false, message: 'Project not found.' };
+  }
+
+  if (parsed.data.archive) {
+    const [accRes, txnRes] = await Promise.all([
+      supabase
+        .from('accounts')
+        .select(
+          'id, name, account_type, account_last4, opening_balance_cents, opening_date, is_archived, dedicated_project_id, custodian, created_at',
+        )
+        .eq('dedicated_project_id', project.id),
+      supabase
+        .from('transactions')
+        .select(
+          'id, txn_date, due_date, expected_date, cleared_date, txn_type, status, amount_cents, account_id, counterpart_account_id, project_id, category_id, payment_method, reference_no, counterparty, description, receipt_path, void_reason, created_by, voided_by, voided_at, created_at',
+        ),
+    ]);
+
+    const [position] = computeProjectPositions([project], (txnRes.data ?? []) as TransactionRow[], {
+      accounts: (accRes.data ?? []) as AccountRow[],
+    });
+
+    const guard = checkProjectArchivable(position);
+    if (!guard.allowed) {
+      return { ok: false, message: guard.reason ?? 'Project cannot be removed right now.' };
+    }
+  }
+
+  const updatePayload = parsed.data.archive
+    ? {
+        is_archived: true,
+        archived_at: new Date().toISOString(),
+        archived_by: session.userId,
+        archive_reason: parsed.data.archive_reason || 'Removed from active view',
+      }
+    : {
+        is_archived: false,
+        archived_at: null,
+        archived_by: null,
+        archive_reason: null,
+      };
+
+  const { error } = await supabase
+    .from('cf_projects')
+    .update(updatePayload)
+    .eq('id', project.id);
+
+  if (error) {
+    if (/column .*is_archived.* does not exist/i.test(error.message)) {
+      return {
+        ok: false,
+        message: 'Run supabase/migrations/003_project_soft_delete.sql in Supabase SQL Editor first.',
+      };
+    }
+    return { ok: false, message: error.message || 'Could not update project visibility.' };
+  }
+
+  await supabase.from('audit_logs').insert({
+    actor_id: session.userId,
+    action: 'project_change',
+    entity_table: 'cf_projects',
+    entity_id: project.id,
+    before_data: { code: project.code, name: project.name, is_archived: !parsed.data.archive },
+    after_data: updatePayload,
+  });
+
+  revalidatePath('/cashflow', 'layout');
+  return {
+    ok: true,
+    projectId: project.id,
+    message: parsed.data.archive
+      ? `"${project.name}" removed from active views (preserved in database and recoverable anytime).`
+      : `"${project.name}" restored to active views.`,
+  };
 }
 
 export async function updateUserRoleAction(

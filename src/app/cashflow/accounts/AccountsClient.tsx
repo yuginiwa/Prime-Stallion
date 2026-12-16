@@ -162,11 +162,13 @@ export function AccountsClient({
               Scope / Dedicated Project (Optional)
               <select name="dedicated_project_id" defaultValue="">
                 <option value="">Shared company account</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    Dedicated to {p.code} · {p.name}
-                  </option>
-                ))}
+                {projects
+                  .filter((p) => !p.is_archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      Dedicated to {p.code} · {p.name}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className={styles.field}>

@@ -300,6 +300,7 @@ erDiagram
 - `chk_transfer_counterpart`: Guarantees transfers always specify two distinct accounts and no category, while inflows/outflows always specify a category and no counterpart account.
 - `chk_void_reason`: Enforces a non-empty reason (≥ 3 chars) whenever `status = 'void'`.
 - `trg_prevent_txn_delete`: Raises a PostgreSQL exception on any `DELETE` attempt against `transactions`.
+- `trg_prevent_project_delete` ([003_project_soft_delete.sql](file:///c:/Users/Carl/Documents/Prime%20Stallion/prime-stallion-website/supabase/migrations/003_project_soft_delete.sql)): Blocks permanent `DELETE` on `cf_projects` forever; Admins hide projects via soft-delete (`is_archived = true`), keeping historical transactions/reports intact and allowing one-click **Restore** (via `Projects → Show removed`) or direct SQL recovery.
 - `trg_guard_account_archive`: Blocks archiving any account with a non-zero cleared balance or unresolved pending movements (A11).
 - `idx_transactions_submission_key_unique`: Partial unique index per user ensuring retried submissions with the same `submission_key` never duplicate ledger rows (A10, A14).
 - `cf_allocate_settlement(...)`: Transactional PostgreSQL RPC with row locking (`FOR UPDATE`) to validate authorization, direction, remaining open balance, and unallocated payment amount in one atomic operation (A05).
@@ -356,7 +357,7 @@ erDiagram
 ## 9. Codebase Reference & Verification
 
 ### Key Files
-- **Database & Setup**: `supabase/migrations/001_cashflow_schema.sql`, `supabase/migrations/002_cashflow_v2_workflows.sql`, `SUPABASE_SETUP.md`, `.env.example`
+- **Database & Setup**: `supabase/migrations/001_cashflow_schema.sql`, `supabase/migrations/002_cashflow_v2_workflows.sql`, `supabase/migrations/003_project_soft_delete.sql`, `SUPABASE_SETUP.md`, `.env.example`
 - **Domain & Validation**: `src/domain/cashflow.ts`
 - **Security & Data Access**: `src/proxy.ts`, `next.config.ts`, `src/lib/supabase/{config,server,client}.ts`, `src/lib/cashflow/{auth,dal,rate-limit}.ts`
 - **Hidden Auth**: `src/app/login/{page.tsx,LoginForm.tsx,actions.ts,login.module.css}`

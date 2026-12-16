@@ -6,6 +6,7 @@ import {
   canPostEntries,
   canRequestDedicatedWallet,
   checkAccountArchivable,
+  checkProjectArchivable,
   computeAccountBalances,
   computeDailyForecast,
   computeDashboardMetrics,
@@ -903,4 +904,36 @@ test('A14: zero-budget projects yield null percentages (Not set, never NaN/Infin
     txn_date: '2026-12-22',
   });
   expect(dupFar).toHaveLength(0);
+});
+
+test('project soft-delete guard protects PS-OVERHEAD and live site cash while allowing safe visual removal', () => {
+  const overhead = makeProject({ id: 'p-oh', code: 'PS-OVERHEAD', name: 'Company Overhead' });
+  const fundedProj = makeProject({ id: 'p-funded', code: 'PS-010', name: 'Funded Site Project' });
+  const cleanProj = makeProject({ id: 'p-clean', code: 'PS-011', name: 'Mistake Project' });
+
+  const fundedWallet = makeAccount({
+    id: 'acc-site-funded',
+    name: 'Site Wallet',
+    account_type: 'cash',
+    opening_balance_cents: 15_000_00,
+    dedicated_project_id: 'p-funded',
+  });
+  const emptyWallet = makeAccount({
+    id: 'acc-site-empty',
+    name: 'Empty Site Wallet',
+    account_type: 'cash',
+    opening_balance_cents: 0,
+    dedicated_project_id: 'p-clean',
+  });
+
+  const [posOverhead, posFunded, posClean] = computeProjectPositions(
+    [overhead, fundedProj, cleanProj],
+    [],
+    { accounts: [fundedWallet, emptyWallet] },
+  );
+
+  expect(checkProjectArchivable(posOverhead).allowed).toBe(false);
+  expect(checkProjectArchivable(posFunded).allowed).toBe(false);
+  expect(checkProjectArchivable(posFunded).reason).toContain('₱15,000.00');
+  expect(checkProjectArchivable(posClean).allowed).toBe(true);
 });

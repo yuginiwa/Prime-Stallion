@@ -83,7 +83,9 @@ export function OverviewClient({
   const accountMap = new Map(accounts.map((a) => [a.id, a]));
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
 
-  const activeProjects = projectPositions.filter((p) => p.status === 'active');
+  const visibleProjects = projects.filter((p) => !p.is_archived);
+  const visiblePositions = projectPositions.filter((p) => !p.is_archived);
+  const activeProjects = visiblePositions.filter((p) => p.status === 'active');
   const sevenWindowLabel = `${formatShortDate(forecast7.startDate)}–${formatShortDate(forecast7.endDate)}`;
   const endDateShort = formatShortDate(forecast7.endDate);
 
@@ -115,7 +117,7 @@ export function OverviewClient({
             }}
           >
             <option value="">All projects</option>
-            {projects.map((p) => (
+            {visibleProjects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.code} · {p.name}
               </option>
@@ -341,7 +343,7 @@ export function OverviewClient({
         </div>
 
         <div className={styles.projectStrip}>
-          {projectPositions.slice(0, 6).map((p) => (
+          {visiblePositions.slice(0, 6).map((p) => (
             <Link
               key={p.id}
               href={`/cashflow/projects/${p.id}`}

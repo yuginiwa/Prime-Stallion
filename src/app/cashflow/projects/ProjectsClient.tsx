@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { useActionState, useState, useTransition } from 'react';
 import {
   PROJECT_TYPE_LABELS,
   formatPhp,
@@ -9,8 +9,14 @@ import {
   type ProjectStatus,
   type UserRole,
 } from '@/domain/cashflow';
-import { updateProjectStatusAction } from '../actions';
+import {
+  toggleArchiveProjectAction,
+  updateProjectStatusAction,
+  type ActionResult,
+} from '../actions';
 import styles from '../cashflow.module.css';
+
+const initialResult: ActionResult = { ok: false, message: '' };
 
 export function ProjectsClient({
   role,
@@ -24,7 +30,17 @@ export function ProjectsClient({
   const [statusFeedback, setStatusFeedback] = useState<{ ok: boolean; message: string } | null>(
     null,
   );
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<ProjectCashPosition | null>(null);
   const [isUpdating, startUpdate] = useTransition();
+
+  const [archiveState, archiveFormAction, archivePending] = useActionState(
+    toggleArchiveProjectAction,
+    initialResult,
+  );
+
+  const visiblePositions = positions.filter((p) => !p.is_archived);
+  const removedPositions = positions.filter((p) => p.is_archived);
 
   return (
     <>
@@ -36,11 +52,24 @@ export function ProjectsClient({
             dedicated site cash on hand, and open payables or receivables.
           </p>
         </div>
-        {canWrite && (
-          <Link href="/cashflow/projects/new" className={styles.btnPrimary}>
-            + New project
-          </Link>
-        )}
+        <div className={styles.filters}>
+          {isAdmin && removedPositions.length > 0 && (
+            <button
+              type="button"
+              className={styles.btnOutline}
+              onClick={() => setShowRemoved((v) => !v)}
+            >
+              {showRemoved
+                ? 'Hide removed'
+                : `Show removed (${removedPositions.length})`}
+            </button>
+          )}
+          {canWrite && (
+            <Link href="/cashflow/projects/new" className={styles.btnPrimary}>
+              + New project
+            </Link>
+          )}
+        </div>
       </div>
 
       {statusFeedback && (
@@ -49,6 +78,14 @@ export function ProjectsClient({
           role="status"
         >
           {statusFeedback.message}
+        </div>
+      )}
+      {archiveState.message && (
+        <div
+          className={archiveState.ok ? styles.statusOk : styles.statusErr}
+          role="status"
+        >
+          {archiveState.message}
         </div>
       )}
 
@@ -69,15 +106,16 @@ export function ProjectsClient({
               </tr>
             </thead>
             <tbody>
-              {positions.length === 0 ? (
+              {visiblePositions.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ textAlign: 'center', padding: '28px' }}>
-                    No projects created yet.
+                    No active projects to display.
                   </td>
                 </tr>
               ) : (
-                positions.map((p) => {
+                visiblePositions.map((p) => {
                   const overBudget = p.budgetUsedPct !== null && p.budgetUsedPct > 90;
+                  const canRemove = isAdmin && p.code.toUpperCase() !== 'PS-OVERHEAD';
                   return (
                     <tr key={p.id}>
                       <td>
@@ -205,6 +243,15 @@ export function ProjectsClient({
                           >
                             {p.txnCount} entries
                           </Link>
+                          {canRemove && (
+                            <button
+                              type="button"
+                              className={`${styles.btnDanger} ${styles.btnSmall}`}
+                              onClick={() => setRemoveTarget(p)}
+                            >
+                              Remove
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -215,6 +262,142 @@ export function ProjectsClient({
           </table>
         </div>
       </section>
+
+      {/* Hidden / Soft-Deleted Projects Recovery Table (Admin Only, toggled off by default) */}
+      {isAdmin && showRemoved && removedPositions.length > 0 && (
+        <section className={styles.panel} aria-labelledby="removed-projects-heading">
+          <div className={styles.panelHead}>
+            <div>
+              <h2 id="removed-projects-heading">Removed Projects (Preserved in Database)</h2>
+              <p className={styles.kpiHint}>
+                These projects are hidden from active dashboards and entry forms. Records remain
+                permanently preserved in PostgreSQL and can be restored anytime.
+              </p>
+            </div>
+          </div>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Reason</th>
+                  <th>Removed On</th>
+                  <th className={styles.num}>Entries</th>
+                  <th>Recovery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {removedPositions.map((p) => (
+                  <tr key={p.id} className={styles.rowVoid}>
+                    <td>
+                      <Link
+                        href={`/cashflow/projects/${p.id}`}
+                        style={{ fontWeight: 600, color: 'inherit' }}
+                      >
+                        {p.name}
+                      </Link>
+                      <div className={styles.kpiHint}>
+                        {p.code} · {PROJECT_TYPE_LABELS[p.project_type]}
+                      </div>
+                    </td>
+                    <td>{p.archive_reason || 'Removed from active view'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {p.archived_at ? p.archived_at.slice(0, 10) : '—'}
+                    </td>
+                    <td className={styles.num}>{p.txnCount}</td>
+                    <td>
+                      <form action={archiveFormAction}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="hidden" name="archive" value="false" />
+                        <button
+                          type="submit"
+                          className={`${styles.btnOutline} ${styles.btnSmall}`}
+                          disabled={archivePending}
+                        >
+                          Restore
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Soft-Delete Confirmation Modal (Admin Only) */}
+      {removeTarget && isAdmin && (
+        <div
+          className={styles.drawerBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-project-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRemoveTarget(null);
+          }}
+        >
+          <div className={styles.drawer} style={{ width: 'min(100%, 440px)' }}>
+            <div className={styles.panelHead}>
+              <h2 id="remove-project-title">Remove project from view?</h2>
+              <button
+                type="button"
+                className={`${styles.btnOutline} ${styles.btnSmall}`}
+                onClick={() => setRemoveTarget(null)}
+              >
+                Cancel
+              </button>
+            </div>
+            <p className={styles.kpiHint}>
+              <strong>{removeTarget.name}</strong> ({removeTarget.code}) will be hidden from the
+              Projects list, Cash Overview, and new entry forms.{' '}
+              <strong>Nothing is deleted from the database</strong> — historical ledger entries and
+              reports remain intact, and you can restore the project anytime.
+            </p>
+            {removeTarget.siteCashCents !== 0 && (
+              <div className={styles.statusErr} role="alert">
+                This project&apos;s dedicated site wallet still holds{' '}
+                <strong>{formatPhp(removeTarget.siteCashCents)}</strong>. Transfer that cash back to
+                a company account first.
+              </div>
+            )}
+            <form
+              action={async (fd) => {
+                await archiveFormAction(fd);
+                setRemoveTarget(null);
+              }}
+              style={{ display: 'grid', gap: '14px' }}
+            >
+              <input type="hidden" name="id" value={removeTarget.id} />
+              <input type="hidden" name="archive" value="true" />
+              <label className={styles.field}>
+                Reason (Optional — saved to audit log)
+                <input
+                  name="archive_reason"
+                  maxLength={300}
+                  placeholder="e.g. Created by mistake, duplicate, or cancelled project"
+                />
+              </label>
+              <div className={styles.filters} style={{ justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className={styles.btnOutline}
+                  onClick={() => setRemoveTarget(null)}
+                >
+                  Keep visible
+                </button>
+                <button
+                  type="submit"
+                  className={styles.btnDanger}
+                  disabled={archivePending || removeTarget.siteCashCents !== 0}
+                >
+                  {archivePending ? 'Removing…' : 'Hide project'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

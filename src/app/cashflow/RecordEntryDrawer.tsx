@@ -63,6 +63,10 @@ export function RecordEntryDrawer({
   preset?: EntryDrawerPreset;
 }) {
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts]);
+  const selectableProjects = useMemo(
+    () => projects.filter((p) => !p.is_archived || p.id === preset?.projectId),
+    [projects, preset?.projectId],
+  );
   const openItemMap = useMemo(() => new Map(openItems.map((i) => [i.id, i])), [openItems]);
 
   const getDefaultAccountForProject = (projId: string, type: TxnType): string => {
@@ -83,7 +87,7 @@ export function RecordEntryDrawer({
   };
 
   const initialType: TxnType = preset?.txnType ?? 'outflow';
-  const initialProject = preset?.projectId ?? projects[0]?.id ?? '';
+  const initialProject = preset?.projectId ?? selectableProjects[0]?.id ?? '';
   const initialAccount =
     preset?.accountId || getDefaultAccountForProject(initialProject, initialType);
   const initialOpenItem = preset?.openItemId ? openItemMap.get(preset.openItemId) : undefined;
@@ -514,7 +518,7 @@ export function RecordEntryDrawer({
                 Project
                 <select value={projectId} onChange={(e) => applyProjectChange(e.target.value)}>
                   <option value="">General / Unassigned</option>
-                  {projects.map((p) => (
+                  {selectableProjects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.code} · {p.name}
                     </option>

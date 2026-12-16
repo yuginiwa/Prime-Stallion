@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useActionState, useState } from 'react';
 import {
   OPEN_ITEM_KIND_LABELS,
@@ -21,6 +22,7 @@ import {
   createOpenItemAction,
   releaseRetentionAction,
   rescheduleExpectedDateAction,
+  toggleArchiveProjectAction,
   type ActionResult,
 } from '../../actions';
 import { RecordEntryDrawer, type EntryDrawerPreset } from '../../RecordEntryDrawer';
@@ -53,11 +55,16 @@ export function ProjectWorkspaceClient({
   drafts: TransactionDraftRow[];
   todayIso: string;
 }) {
-  const canWrite = role === 'admin' || role === 'encoder';
+  const router = useRouter();
+  const canWrite = (role === 'admin' || role === 'encoder') && !project.is_archived;
+  const isAdmin = role === 'admin';
+  const canRemoveProject =
+    isAdmin && !project.is_archived && project.code.toUpperCase() !== 'PS-OVERHEAD';
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPreset, setDrawerPreset] = useState<EntryDrawerPreset | undefined>(undefined);
   const [showAddBilling, setShowAddBilling] = useState(false);
+  const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [releaseItem, setReleaseItem] = useState<OpenItemSummary | null>(null);
   const [rescheduleItem, setRescheduleItem] = useState<OpenItemSummary | null>(null);
 
@@ -71,6 +78,10 @@ export function ProjectWorkspaceClient({
   );
   const [rescheduleState, rescheduleAction, reschedulePending] = useActionState(
     rescheduleExpectedDateAction,
+    initialResult,
+  );
+  const [archiveState, archiveAction, archivePending] = useActionState(
+    toggleArchiveProjectAction,
     initialResult,
   );
 
@@ -147,8 +158,55 @@ export function ProjectWorkspaceClient({
               + Record entry
             </button>
           )}
+          {canRemoveProject && (
+            <button
+              type="button"
+              className={styles.btnDanger}
+              onClick={() => setShowRemoveModal(true)}
+            >
+              Remove project
+            </button>
+          )}
         </div>
       </div>
+
+      {project.is_archived && (
+        <div
+          className={styles.alertBanner}
+          role="status"
+          style={{
+            background: '#fef7e6',
+            borderColor: '#e5c782',
+            color: '#6b4700',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div>
+            <strong>This project is hidden (soft-deleted) from active views.</strong>{' '}
+            {project.archive_reason ? `Reason: ${project.archive_reason}. ` : ''}
+            Historical transactions and reports remain preserved in the database.
+          </div>
+          {isAdmin && (
+            <form action={archiveAction}>
+              <input type="hidden" name="id" value={project.id} />
+              <input type="hidden" name="archive" value="false" />
+              <button type="submit" className={styles.btnPrimary} disabled={archivePending}>
+                {archivePending ? 'Restoring…' : 'Restore project'}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {archiveState.message && (
+        <div className={archiveState.ok ? styles.statusOk : styles.statusErr} role="status">
+          {archiveState.message}
+        </div>
+      )}
 
       {billingState.message && (
         <div className={billingState.ok ? styles.statusOk : styles.statusErr} role="status">
@@ -701,6 +759,81 @@ export function ProjectWorkspaceClient({
               <button type="submit" className={styles.btnPrimary} disabled={reschedulePending}>
                 {reschedulePending ? 'Saving…' : 'Save expected date'}
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Soft-Delete Confirmation Modal (Admin Only) */}
+      {showRemoveModal && canRemoveProject && (
+        <div
+          className={styles.drawerBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ws-remove-project-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRemoveModal(false);
+          }}
+        >
+          <div className={styles.drawer} style={{ width: 'min(100%, 440px)' }}>
+            <div className={styles.panelHead}>
+              <h2 id="ws-remove-project-title">Remove project from view?</h2>
+              <button
+                type="button"
+                className={`${styles.btnOutline} ${styles.btnSmall}`}
+                onClick={() => setShowRemoveModal(false)}
+              >
+                Cancel
+              </button>
+            </div>
+            <p className={styles.kpiHint}>
+              <strong>{project.name}</strong> ({project.code}) will be hidden from dashboards and
+              new entry forms. <strong>No database records are deleted</strong> — you can restore it
+              anytime from Projects → Show removed or directly in Supabase.
+            </p>
+            {project.siteCashCents !== 0 && (
+              <div className={styles.statusErr} role="alert">
+                Dedicated site wallet still holds{' '}
+                <strong>{formatPhp(project.siteCashCents)}</strong>. Transfer remaining site cash
+                back to a company account before removing this project.
+              </div>
+            )}
+            <form
+              action={async (fd) => {
+                await archiveAction(fd);
+                setShowRemoveModal(false);
+                if (project.siteCashCents === 0) {
+                  router.push('/cashflow/projects');
+                }
+              }}
+              style={{ display: 'grid', gap: '14px' }}
+            >
+              <input type="hidden" name="id" value={project.id} />
+              <input type="hidden" name="archive" value="true" />
+              <label className={styles.field}>
+                Reason (Optional — saved to audit log)
+                <input
+                  name="archive_reason"
+                  maxLength={300}
+                  placeholder="e.g. Created by mistake, duplicate, or cancelled project"
+                />
+              </label>
+              <div className={styles.filters} style={{ justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className={styles.btnOutline}
+                  onClick={() => setShowRemoveModal(false)}
+                >
+                  Keep visible
+                </button>
+                <button
+                  type="submit"
+                  className={styles.btnDanger}
+                  disabled={archivePending || project.siteCashCents !== 0}
+                >
+                  {archivePending ? 'Removing…' : 'Hide project'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
