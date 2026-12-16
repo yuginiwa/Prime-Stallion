@@ -21,6 +21,9 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
    - Creates the private **Construction Cost Estimator** tables (`est_rate_versions`, `est_estimates`, `est_revisions`, `est_scenarios`, `est_scenario_lines`, `est_events`, `est_files`) strictly separated from `/cashflow` ledger tables.
    - Seeds the earlier reference rates (`Bare ₱22,000`, `Standard ₱27,000 / ₱28,000`, `Elegant ₱33,000`, `Rooftop ₱28,000`) as **inactive examples** until a Pricing Admin publishes approved rates in `/estimates/settings/rates`.
    - Creates the private `estimate-files` storage bucket (5 MB limit) and enforces restricted-lead RLS (`est_can_access_estimate`).
+6. Then run [`supabase/migrations/005_quotations_schema.sql`](./supabase/migrations/005_quotations_schema.sql) in **SQL Editor**:
+   - Creates the private **Quotation Generator** tables (`qtn_templates`, `qtn_quotations`, `qtn_revisions`, `qtn_lines`, `qtn_milestones`, `qtn_events`, `qtn_files`) with optimistic concurrency (`version_lock`), approval content hashing, immutable delete triggers, restricted-lead RLS (`qtn_can_access_quotation`), and private `quotation-files` storage bucket.
+   - Seeds the reusable **Residential New Build** and **External Works** proposal templates.
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

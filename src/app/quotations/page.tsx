@@ -1,8 +1,23 @@
-import type { Metadata } from 'next';
-import { QuotationBuilder } from './QuotationBuilder';
+import { requireCashflowSession } from '@/lib/cashflow/auth';
+import { getQuotationsDashboardDataset } from '@/lib/quotations/dal';
+import { QuotationsDashboardClient } from './QuotationsDashboardClient';
 
-export const metadata: Metadata = {title:'Quotation builder',robots:{index:false,follow:false}};
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Dashboard' };
 
-export default function QuotationsPage() {
-  return <QuotationBuilder />;
+export default async function QuotationsDashboardPage() {
+  const [session, data] = await Promise.all([
+    requireCashflowSession({ nextPath: '/quotations' }),
+    getQuotationsDashboardDataset('/quotations'),
+  ]);
+
+  return (
+    <QuotationsDashboardClient
+      role={session.profile.role}
+      currentUserId={session.userId}
+      quotations={data.quotations}
+      todayIso={data.todayIso}
+      schemaReady={data.schemaReady}
+    />
+  );
 }

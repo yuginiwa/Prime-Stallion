@@ -18,9 +18,12 @@ export default async function InternalToolsHubPage() {
   let totalEstimatesCount = 0;
   let reviewEstimatesCount = 0;
   let estimatesReady = false;
+  let totalQuotationsCount = 0;
+  let reviewQuotationsCount = 0;
+  let quotationsReady = false;
 
   if (supabase) {
-    const [projRes, accRes, estRes] = await Promise.all([
+    const [projRes, accRes, estRes, qtnRes] = await Promise.all([
       supabase
         .from('cf_projects')
         .select('id, status, is_archived')
@@ -28,6 +31,10 @@ export default async function InternalToolsHubPage() {
       supabase.from('accounts').select('id').eq('is_archived', false),
       supabase
         .from('est_estimates')
+        .select('id, latest_status')
+        .eq('is_archived', false),
+      supabase
+        .from('qtn_quotations')
         .select('id, latest_status')
         .eq('is_archived', false),
     ]);
@@ -45,6 +52,13 @@ export default async function InternalToolsHubPage() {
       totalEstimatesCount = estRes.data.length;
       reviewEstimatesCount = estRes.data.filter(
         (e) => e.latest_status === 'in_review',
+      ).length;
+    }
+    if (!qtnRes.error && qtnRes.data) {
+      quotationsReady = true;
+      totalQuotationsCount = qtnRes.data.length;
+      reviewQuotationsCount = qtnRes.data.filter(
+        (q) => q.latest_status === 'in_review',
       ).length;
     }
   }
@@ -127,13 +141,13 @@ export default async function InternalToolsHubPage() {
                 <div className={styles.toolTop}>
                   <h2 className={styles.toolTitle}>Construction Cost Estimator</h2>
                   <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
-                    Sales &amp; Pre-Construction
+                    Pre-Construction
                   </span>
                 </div>
                 <p className={styles.toolDesc}>
                   Calculate preliminary residential build estimates by floor area or client budget,
-                  compare Bare / Standard / Elegant finishes, manage scope &amp; revisions, export
-                  client PDFs, and draft Taglish Messenger replies.
+                  compare Bare / Standard / Elegant finishes, manage scope &amp; revisions, and draft
+                  Taglish Messenger replies.
                 </p>
               </div>
               <div style={{ display: 'grid', gap: '12px' }}>
@@ -153,6 +167,42 @@ export default async function InternalToolsHubPage() {
                 </div>
                 <span className={styles.toolAction}>
                   <span>Open Cost Estimator</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/quotations" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Quotation Generator</h2>
+                  <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
+                    Client Proposals
+                  </span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Turn approved estimates or templates into 3-page client proposals with optional
+                  additions, provisional allowances, milestone payment schedules, approval locks, and
+                  contract-to-project handoff.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {quotationsReady ? (
+                    <>
+                      <span>
+                        Quotations: <strong>{totalQuotationsCount}</strong>
+                      </span>
+                      <span>
+                        Awaiting review: <strong>{reviewQuotationsCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Proposal studio ready · Run migration 005 to persist quotations</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Quotations</span>
                   <span aria-hidden="true">→</span>
                 </span>
               </div>
@@ -190,6 +240,19 @@ export default async function InternalToolsHubPage() {
             )}
 
             {isAdmin && (
+              <Link href="/quotations/settings" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>Quotation Templates &amp; Rules</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Configure residential &amp; external-works templates, approved tax policies, and
+                  payment milestone defaults.
+                </p>
+              </Link>
+            )}
+
+            {isAdmin && (
               <Link href="/cashflow/admin" className={styles.utilityCard}>
                 <h3 className={styles.utilityTitle}>
                   <span>Team Access &amp; Audit Trail</span>
@@ -221,22 +284,12 @@ export default async function InternalToolsHubPage() {
             </article>
             <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
               <h3 className={styles.utilityTitle}>
-                <span>Formal Quotation Builder</span>
-                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 2</span>
-              </h3>
-              <p className={styles.utilityDesc}>
-                Convert approved preliminary estimates into formal itemized quotations with
-                one-click duplicate prevention.
-              </p>
-            </article>
-            <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
-              <h3 className={styles.utilityTitle}>
                 <span>BOQ &amp; BOM Variance</span>
                 <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 3</span>
               </h3>
               <p className={styles.utilityDesc}>
-                Compare preliminary selling estimates against engineering quantity takeoffs and
-                live vendor prices.
+                Compare preliminary estimates and client quotations against engineering quantity
+                takeoffs and live vendor prices.
               </p>
             </article>
           </div>

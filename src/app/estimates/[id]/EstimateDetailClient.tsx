@@ -560,24 +560,38 @@ export function EstimateDetailClient({
                 </p>
                 {estimate.quotation_handoff_ref ? (
                   <div className={styles.statusOk}>
-                    Linked Quotation Draft: <strong>{estimate.quotation_handoff_ref}</strong>
+                    Linked Quotation Draft: <strong>{estimate.quotation_handoff_ref}</strong> ·{' '}
+                    <Link
+                      href={`/quotations/new?fromEstimate=${estimate.id}`}
+                      style={{ fontWeight: 700, color: 'inherit' }}
+                    >
+                      Open in Quotation Generator ›
+                    </Link>
                   </div>
                 ) : (
-                  <form action={handoffAction}>
-                    <input type="hidden" name="estimate_id" value={estimate.id} />
-                    <input type="hidden" name="revision_id" value={activeRevision.id} />
-                    <button
-                      type="submit"
-                      className={styles.btnDark}
-                      style={{ width: '100%' }}
-                      disabled={
-                        handoffPending ||
-                        !['approved', 'issued'].includes(estimate.latest_status)
-                      }
+                  <div style={{ display: 'grid', gap: '8px' }}>
+                    <form action={handoffAction}>
+                      <input type="hidden" name="estimate_id" value={estimate.id} />
+                      <input type="hidden" name="revision_id" value={activeRevision.id} />
+                      <button
+                        type="submit"
+                        className={styles.btnDark}
+                        style={{ width: '100%' }}
+                        disabled={
+                          handoffPending ||
+                          !['approved', 'issued'].includes(estimate.latest_status)
+                        }
+                      >
+                        {handoffPending ? 'Preparing…' : 'Prepare Formal Quotation Draft'}
+                      </button>
+                    </form>
+                    <Link
+                      href={`/quotations/new?fromEstimate=${estimate.id}`}
+                      className={`${styles.btnOutline} ${styles.btnSmall}`}
                     >
-                      {handoffPending ? 'Preparing…' : 'Prepare Formal Quotation Draft'}
-                    </button>
-                  </form>
+                      Import directly into Quotation Generator ›
+                    </Link>
+                  </div>
                 )}
 
                 <form
