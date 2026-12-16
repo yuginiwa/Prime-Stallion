@@ -17,6 +17,10 @@ The `/login` and `/cashflow` routes are intentionally **omitted** from public na
 4. Then run [`supabase/migrations/003_project_soft_delete.sql`](./supabase/migrations/003_project_soft_delete.sql) in **SQL Editor**:
    - Adds non-destructive soft-delete columns (`is_archived`, `archived_at`, `archived_by`, `archive_reason`) to `cf_projects`.
    - Adds `trg_prevent_project_delete` to block permanent `DELETE` of projects forever so removed projects remain recoverable in the database and historical ledger/reports stay intact.
+5. Then run [`supabase/migrations/004_estimates_schema.sql`](./supabase/migrations/004_estimates_schema.sql) in **SQL Editor**:
+   - Creates the private **Construction Cost Estimator** tables (`est_rate_versions`, `est_estimates`, `est_revisions`, `est_scenarios`, `est_scenario_lines`, `est_events`, `est_files`) strictly separated from `/cashflow` ledger tables.
+   - Seeds the earlier reference rates (`Bare ₱22,000`, `Standard ₱27,000 / ₱28,000`, `Elegant ₱33,000`, `Rooftop ₱28,000`) as **inactive examples** until a Pricing Admin publishes approved rates in `/estimates/settings/rates`.
+   - Creates the private `estimate-files` storage bucket (5 MB limit) and enforces restricted-lead RLS (`est_can_access_estimate`).
 
 ## 2. Lock Down Authentication (Invite-Only)
 1. In Supabase Dashboard → **Authentication → Providers → Email**:

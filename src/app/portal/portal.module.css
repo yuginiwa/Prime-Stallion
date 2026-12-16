@@ -1,0 +1,301 @@
+.shell {
+  min-height: 100svh;
+  background: #f7f6f2;
+  color: #111210;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: #111210;
+  color: #f7f6f2;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.topbarInner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 3vw, 32px);
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffffff;
+  text-decoration: none;
+  font: 700 0.96rem/1 var(--font-space), Arial, sans-serif;
+  letter-spacing: 0.1em;
+}
+
+.brandDivider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.brandSub {
+  font: 600 0.9rem/1 var(--font-inter), Arial, sans-serif;
+  letter-spacing: 0.01em;
+  color: #dfbd77;
+}
+
+.userBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.userMeta {
+  text-align: right;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.userMeta strong {
+  display: block;
+  color: #ffffff;
+}
+
+.rolePill {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(223, 189, 119, 0.16);
+  color: #dfbd77;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.signOutBtn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #f7f6f2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signOutBtn:hover {
+  border-color: #dfbd77;
+  color: #dfbd77;
+}
+
+.main {
+  width: min(100%, 1240px);
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 44px) clamp(16px, 3vw, 32px) 64px;
+  display: grid;
+  gap: 28px;
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kicker {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #8a6a2a;
+  margin-bottom: 6px;
+}
+
+.hero h1 {
+  font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+.heroSub {
+  color: #5b5a52;
+  font-size: 0.96rem;
+  margin-top: 6px;
+  max-width: 64ch;
+}
+
+.sectionLabel {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #5b5a52;
+  margin-bottom: 12px;
+}
+
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.toolCard {
+  background: #ffffff;
+  border: 1px solid #d6d4cb;
+  border-radius: 12px;
+  padding: 24px;
+  text-decoration: none;
+  color: inherit;
+  display: grid;
+  gap: 14px;
+  align-content: space-between;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.toolCard:hover,
+.toolCard:focus-visible {
+  border-color: #111210;
+  box-shadow: 0 12px 30px rgba(17, 18, 16, 0.08);
+  transform: translateY(-2px);
+}
+
+.toolCardPrimary {
+  border-top: 4px solid #dfbd77;
+}
+
+.toolTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.toolBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #e6f4ec;
+  color: #146c43;
+  white-space: nowrap;
+}
+
+.toolBadgeGold {
+  background: #fef3d6;
+  color: #7a4f01;
+}
+
+.toolBadgeMuted {
+  background: #eceae2;
+  color: #5b5a52;
+}
+
+.toolTitle {
+  font: 700 1.32rem/1.2 var(--font-space), Arial, sans-serif;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.toolDesc {
+  color: #52514a;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.toolStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding-top: 12px;
+  border-top: 1px solid #eceae2;
+  font-size: 0.84rem;
+  color: #5b5a52;
+}
+
+.toolStats strong {
+  color: #111210;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #111210;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.toolCardPrimary .toolAction {
+  background: #dfbd77;
+  color: #111210;
+}
+
+.utilityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.utilityCard {
+  background: #ffffff;
+  border: 1px solid #d6d4cb;
+  border-radius: 10px;
+  padding: 18px;
+  text-decoration: none;
+  color: inherit;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.utilityCard:hover,
+.utilityCard:focus-visible {
+  border-color: #111210;
+}
+
+.utilityCardMuted {
+  background: #faf9f5;
+  border-style: dashed;
+  color: #5b5a52;
+}
+
+.utilityTitle {
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.utilityDesc {
+  font-size: 0.85rem;
+  color: #5b5a52;
+  margin: 0;
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  .toolGrid,
+  .utilityGrid {
+    grid-template-columns: 1fr;
+  }
+}

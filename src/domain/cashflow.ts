@@ -334,14 +334,21 @@ function roundOneDecimal(ratioPct: number): number {
 // ============================================================================
 
 export function sanitizeNextPath(raw: string | null | undefined): string {
-  if (!raw) return '/cashflow';
+  if (!raw) return '/portal';
   const trimmed = raw.trim();
-  if (!trimmed.startsWith('/cashflow')) return '/cashflow';
+  const allowedPrefix =
+    trimmed === '/portal' ||
+    trimmed.startsWith('/portal/') ||
+    trimmed === '/cashflow' ||
+    trimmed.startsWith('/cashflow/') ||
+    trimmed === '/estimates' ||
+    trimmed.startsWith('/estimates/');
+  if (!allowedPrefix) return '/portal';
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
-    return '/cashflow';
+    return '/portal';
   }
-  if (!/^\/cashflow(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
-    return '/cashflow';
+  if (!/^\/(?:portal|cashflow|estimates)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+    return '/portal';
   }
   return trimmed;
 }

@@ -14,20 +14,27 @@ function applyPrivateSecurityHeaders(response: NextResponse) {
 
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  const isCashflowPage = pathname === '/cashflow' || pathname.startsWith('/cashflow/');
-  const isCashflowApi = pathname.startsWith('/api/cashflow');
+  const isPrivatePage =
+    pathname === '/portal' ||
+    pathname.startsWith('/portal/') ||
+    pathname === '/cashflow' ||
+    pathname.startsWith('/cashflow/') ||
+    pathname === '/estimates' ||
+    pathname.startsWith('/estimates/');
+  const isPrivateApi =
+    pathname.startsWith('/api/cashflow') || pathname.startsWith('/api/estimates');
   const isLoginPage = pathname === '/login';
 
   const config = getSupabaseConfig();
 
-  // Fail closed when Supabase is not configured yet: never allow access to /cashflow or /api/cashflow
+  // Fail closed when Supabase is not configured yet: never allow access to internal tools or APIs
   if (!config) {
-    if (isCashflowApi) {
+    if (isPrivateApi) {
       return applyPrivateSecurityHeaders(
         NextResponse.json({ error: 'Authentication required' }, { status: 401 }),
       );
     }
-    if (isCashflowPage) {
+    if (isPrivatePage) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('next', sanitizeNextPath(pathname));
       return applyPrivateSecurityHeaders(NextResponse.redirect(loginUrl));
@@ -63,13 +70,13 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && isCashflowApi) {
+  if (!user && isPrivateApi) {
     return applyPrivateSecurityHeaders(
       NextResponse.json({ error: 'Authentication required' }, { status: 401 }),
     );
   }
 
-  if (!user && isCashflowPage) {
+  if (!user && isPrivatePage) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('next', sanitizeNextPath(pathname));
     return applyPrivateSecurityHeaders(NextResponse.redirect(loginUrl));
@@ -88,5 +95,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/login', '/cashflow/:path*', '/api/cashflow/:path*'],
+  matcher: [
+    '/login',
+    '/portal/:path*',
+    '/cashflow/:path*',
+    '/api/cashflow/:path*',
+    '/estimates/:path*',
+    '/api/estimates/:path*',
+  ],
 };

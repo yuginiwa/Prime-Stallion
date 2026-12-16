@@ -39,13 +39,13 @@ export function LoginForm({
           <span className="horse" style={{ height: '42px' }} aria-hidden="true" />
           <div className={styles.brandText}>
             PRIME STALLION
-            <small>FINANCE &amp; CASH FLOW PORTAL</small>
+            <small>INTERNAL OPERATIONS PORTAL</small>
           </div>
         </div>
 
         <p className={styles.kicker}>Restricted Internal Access</p>
         <h1 id="login-heading" className={styles.title}>
-          {isMfaStep ? 'Two-factor verification' : 'Sign in to Cash Flow'}
+          {isMfaStep ? 'Two-factor verification' : 'Sign in to Prime Stallion'}
         </h1>
         <p className={styles.subtitle}>
           {isMfaStep
@@ -89,7 +89,7 @@ export function LoginForm({
             </label>
 
             <button type="submit" className={styles.submitBtn} disabled={mfaPending}>
-              {mfaPending ? 'Verifying…' : 'Verify & Open Cash Flow'}
+              {mfaPending ? 'Verifying…' : 'Verify & Open Portal'}
             </button>
 
             <button

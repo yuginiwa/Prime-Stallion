@@ -1,0 +1,247 @@
+import Link from 'next/link';
+import { logoutAction } from '@/app/login/actions';
+import { formatManilaDateReadable } from '@/domain/cashflow';
+import { requireCashflowSession } from '@/lib/cashflow/auth';
+import { getManilaTodayIso } from '@/lib/cashflow/dal';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import styles from './portal.module.css';
+
+export const dynamic = 'force-dynamic';
+
+export default async function InternalToolsHubPage() {
+  const session = await requireCashflowSession({ nextPath: '/portal' });
+  const todayIso = getManilaTodayIso();
+  const supabase = await createSupabaseServerClient();
+
+  let activeProjectsCount = 0;
+  let activeAccountsCount = 0;
+  let totalEstimatesCount = 0;
+  let reviewEstimatesCount = 0;
+  let estimatesReady = false;
+
+  if (supabase) {
+    const [projRes, accRes, estRes] = await Promise.all([
+      supabase
+        .from('cf_projects')
+        .select('id, status, is_archived')
+        .eq('status', 'active'),
+      supabase.from('accounts').select('id').eq('is_archived', false),
+      supabase
+        .from('est_estimates')
+        .select('id, latest_status')
+        .eq('is_archived', false),
+    ]);
+
+    if (!projRes.error && projRes.data) {
+      activeProjectsCount = projRes.data.filter(
+        (p) => !(p as { is_archived?: boolean }).is_archived,
+      ).length;
+    }
+    if (!accRes.error && accRes.data) {
+      activeAccountsCount = accRes.data.length;
+    }
+    if (!estRes.error && estRes.data) {
+      estimatesReady = true;
+      totalEstimatesCount = estRes.data.length;
+      reviewEstimatesCount = estRes.data.filter(
+        (e) => e.latest_status === 'in_review',
+      ).length;
+    }
+  }
+
+  const isAdmin = session.profile.role === 'admin';
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.topbar}>
+        <div className={styles.topbarInner}>
+          <Link href="/portal" className={styles.brand}>
+            <span>PRIME STALLION</span>
+            <span className={styles.brandDivider} aria-hidden="true" />
+            <span className={styles.brandSub}>Internal Tools</span>
+          </Link>
+
+          <div className={styles.userBar}>
+            <div className={styles.userMeta}>
+              <strong>{session.profile.full_name}</strong>
+              <span className={styles.rolePill}>
+                {session.profile.role}
+                {session.mfaEnrolled ? ' · 2FA' : ''}
+              </span>
+            </div>
+            <form action={logoutAction}>
+              <button type="submit" className={styles.signOutBtn}>
+                Sign Out
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <main className={styles.main}>
+        <div className={styles.hero}>
+          <div>
+            <p className={styles.kicker}>Prime Stallion Workspace · {formatManilaDateReadable(todayIso)}</p>
+            <h1>Internal Tools &amp; Operations</h1>
+            <p className={styles.heroSub}>
+              Choose a module below to open it in this window. Preliminary cost estimates stay
+              strictly separate from live project contracts and the cash flow ledger.
+            </p>
+          </div>
+        </div>
+
+        <section aria-labelledby="primary-tools-heading">
+          <p id="primary-tools-heading" className={styles.sectionLabel}>
+            Active Operations Modules
+          </p>
+          <div className={styles.toolGrid}>
+            <Link href="/cashflow" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Cash Flow Monitoring</h2>
+                  <span className={styles.toolBadge}>Live Ledger</span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Track live bank accounts and dedicated site wallets, 7/30/60-day cash forecasts,
+                  shortfall alerts, project billing &amp; retention, receipts, and A4 cash statements.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  <span>
+                    Active projects: <strong>{activeProjectsCount}</strong>
+                  </span>
+                  <span>
+                    Active accounts: <strong>{activeAccountsCount}</strong>
+                  </span>
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Cash Flow</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/estimates" className={`${styles.toolCard} ${styles.toolCardPrimary}`}>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolTop}>
+                  <h2 className={styles.toolTitle}>Construction Cost Estimator</h2>
+                  <span className={`${styles.toolBadge} ${styles.toolBadgeGold}`}>
+                    Sales &amp; Pre-Construction
+                  </span>
+                </div>
+                <p className={styles.toolDesc}>
+                  Calculate preliminary residential build estimates by floor area or client budget,
+                  compare Bare / Standard / Elegant finishes, manage scope &amp; revisions, export
+                  client PDFs, and draft Taglish Messenger replies.
+                </p>
+              </div>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                <div className={styles.toolStats}>
+                  {estimatesReady ? (
+                    <>
+                      <span>
+                        Saved estimates: <strong>{totalEstimatesCount}</strong>
+                      </span>
+                      <span>
+                        Awaiting review: <strong>{reviewEstimatesCount}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Quick calculator ready · Run migration 004 to persist estimates</span>
+                  )}
+                </div>
+                <span className={styles.toolAction}>
+                  <span>Open Cost Estimator</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </Link>
+          </div>
+        </section>
+
+        <section aria-labelledby="admin-tools-heading">
+          <p id="admin-tools-heading" className={styles.sectionLabel}>
+            Account &amp; Governance
+          </p>
+          <div className={styles.utilityGrid}>
+            <Link href="/cashflow/security" className={styles.utilityCard}>
+              <h3 className={styles.utilityTitle}>
+                <span>Security &amp; 2FA</span>
+                <span aria-hidden="true">›</span>
+              </h3>
+              <p className={styles.utilityDesc}>
+                Enroll Authenticator App two-factor verification ({session.mfaEnrolled ? 'Enabled' : 'Not enrolled'})
+                and update your password.
+              </p>
+            </Link>
+
+            {isAdmin && (
+              <Link href="/estimates/settings/rates" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>Estimator Rate Library</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Publish approved ₱/m² selling rates by municipality, manage finish specification
+                  sheets, and retire outdated pricing versions.
+                </p>
+              </Link>
+            )}
+
+            {isAdmin && (
+              <Link href="/cashflow/admin" className={styles.utilityCard}>
+                <h3 className={styles.utilityTitle}>
+                  <span>Team Access &amp; Audit Trail</span>
+                  <span aria-hidden="true">›</span>
+                </h3>
+                <p className={styles.utilityDesc}>
+                  Manage Admin, Encoder, and Viewer roles, deactivate former accounts, and inspect
+                  immutable audit logs.
+                </p>
+              </Link>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="roadmap-tools-heading">
+          <p id="roadmap-tools-heading" className={styles.sectionLabel}>
+            Connected Modules (Planned)
+          </p>
+          <div className={styles.utilityGrid}>
+            <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
+              <h3 className={styles.utilityTitle}>
+                <span>Ocular Site Visits</span>
+                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 2</span>
+              </h3>
+              <p className={styles.utilityDesc}>
+                Schedule terrain, access, and existing-structure verification tasks linked directly
+                from Cost Estimator inquiries.
+              </p>
+            </article>
+            <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
+              <h3 className={styles.utilityTitle}>
+                <span>Formal Quotation Builder</span>
+                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 2</span>
+              </h3>
+              <p className={styles.utilityDesc}>
+                Convert approved preliminary estimates into formal itemized quotations with
+                one-click duplicate prevention.
+              </p>
+            </article>
+            <article className={`${styles.utilityCard} ${styles.utilityCardMuted}`}>
+              <h3 className={styles.utilityTitle}>
+                <span>BOQ &amp; BOM Variance</span>
+                <span className={`${styles.toolBadge} ${styles.toolBadgeMuted}`}>Phase 3</span>
+              </h3>
+              <p className={styles.utilityDesc}>
+                Compare preliminary selling estimates against engineering quantity takeoffs and
+                live vendor prices.
+              </p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

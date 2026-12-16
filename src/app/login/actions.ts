@@ -30,7 +30,7 @@ export async function loginAction(
 ): Promise<LoginActionState> {
   const rawEmail = String(formData.get('email') ?? '');
   const rawPassword = String(formData.get('password') ?? '');
-  const next = sanitizeNextPath(String(formData.get('next') ?? '/cashflow'));
+  const next = sanitizeNextPath(String(formData.get('next') ?? '/portal'));
 
   const parsed = loginSchema.safeParse({
     email: rawEmail,
@@ -121,7 +121,7 @@ export async function verifyMfaAction(
 ): Promise<LoginActionState> {
   const factorId = String(formData.get('factorId') ?? prevState.factorId ?? '');
   const code = String(formData.get('code') ?? '');
-  const next = sanitizeNextPath(String(formData.get('next') ?? prevState.next ?? '/cashflow'));
+  const next = sanitizeNextPath(String(formData.get('next') ?? prevState.next ?? '/portal'));
 
   const parsed = mfaVerifySchema.safeParse({ factorId, code });
   if (!parsed.success) {

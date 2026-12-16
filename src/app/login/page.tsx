@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Sign In',
-  description: 'Restricted internal authentication for Prime Stallion Cash Flow Monitoring.',
+  description: 'Restricted internal authentication for Prime Stallion internal tools.',
   robots: { index: false, follow: false, nocache: true },
 };
 

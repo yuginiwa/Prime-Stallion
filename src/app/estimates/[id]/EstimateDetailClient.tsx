@@ -1,0 +1,636 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useMemo, useState, useTransition } from 'react';
+import { formatPhp, type UserRole } from '@/domain/cashflow';
+import {
+  AREA_SOURCE_LABELS,
+  COVERAGE_STATE_LABELS,
+  ESTIMATE_STATUS_LABELS,
+  PACKAGE_LABELS,
+  PROJECT_TYPE_META,
+  compareRevisions,
+  computeBudgetMaxArea,
+  formatAreaSqm,
+  formatQtyUnit,
+  generateMessengerReply,
+  numberToHundredths,
+  type EstimateStatus,
+} from '@/domain/estimates';
+import type { EstimateDetailDataset } from '@/lib/estimates/dal';
+import {
+  createQuotationHandoffAction,
+  recordDeliveryAction,
+  repriceAsNewRevisionAction,
+  requestOcularVisitAction,
+  submitRevisionForReviewAction,
+  updateEstimateDispositionAction,
+  uploadEstimateFileAction,
+  type EstimateActionResult,
+} from '../actions';
+import styles from '../estimates.module.css';
+
+const initialResult: EstimateActionResult = { ok: false, message: '' };
+
+export function EstimateDetailClient({
+  role,
+  detail,
+}: {
+  role: UserRole;
+  detail: EstimateDetailDataset;
+}) {
+  const { estimate, ownerName, revisions, scenariosByRevision, linesByScenario, events, files, actorNames, todayIso } =
+    detail;
+  const canEdit = role === 'admin' || role === 'encoder';
+
+  const [activeRevId, setActiveRevId] = useState(revisions[0]?.id ?? '');
+  const activeRevision = revisions.find((r) => r.id === activeRevId) ?? revisions[0];
+  const revScenarios = activeRevision ? scenariosByRevision[activeRevision.id] ?? [] : [];
+
+  const [activeScenId, setActiveScenId] = useState(
+    activeRevision?.selected_scenario_id ?? revScenarios[0]?.id ?? '',
+  );
+  const activeScenario =
+    revScenarios.find((s) => s.id === activeScenId) ??
+    revScenarios.find((s) => s.id === activeRevision?.selected_scenario_id) ??
+    revScenarios[0];
+  const activeLines = useMemo(
+    () => (activeScenario ? linesByScenario[activeScenario.id] ?? [] : []),
+    [activeScenario, linesByScenario],
+  );
+
+  const [includeBudget, setIncludeBudget] = useState(Boolean(activeRevision?.client_budget_cents));
+  const [copied, setCopied] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [isUpdatingDisp, startDisp] = useTransition();
+
+  const [repriceState, repriceAction, repricePending] = useActionState(
+    repriceAsNewRevisionAction,
+    initialResult,
+  );
+  const [submitState, submitAction, submitPending] = useActionState(
+    submitRevisionForReviewAction,
+    initialResult,
+  );
+  const [deliveryState, deliveryAction, deliveryPending] = useActionState(
+    recordDeliveryAction,
+    initialResult,
+  );
+  const [handoffState, handoffAction, handoffPending] = useActionState(
+    createQuotationHandoffAction,
+    initialResult,
+  );
+  const [ocularState, ocularAction, ocularPending] = useActionState(
+    requestOcularVisitAction,
+    initialResult,
+  );
+  const [uploadState, uploadAction, uploadPending] = useActionState(
+    uploadEstimateFileAction,
+    initialResult,
+  );
+
+  // Revision diff vs previous revision (E12)
+  const revDiff = useMemo(() => {
+    if (!activeRevision || !activeScenario) return null;
+    const prevRev = revisions.find((r) => r.revision_no === activeRevision.revision_no - 1);
+    if (!prevRev) return null;
+    const prevScens = scenariosByRevision[prevRev.id] ?? [];
+    const prevSelected =
+      prevScens.find((s) => s.id === prevRev.selected_scenario_id) ?? prevScens[0];
+    if (!prevSelected) return null;
+    return compareRevisions(
+      {
+        revisionNo: prevRev.revision_no,
+        totalCents: prevSelected.preliminary_total_cents,
+        areaHundredths: numberToHundredths(prevSelected.total_area_sqm),
+      },
+      {
+        revisionNo: activeRevision.revision_no,
+        totalCents: activeScenario.preliminary_total_cents,
+        areaHundredths: numberToHundredths(activeScenario.total_area_sqm),
+      },
+    );
+  }, [activeRevision, activeScenario, revisions, scenariosByRevision]);
+
+  const messengerText = useMemo(() => {
+    if (!activeScenario || !activeRevision) return '';
+    const areaLines = activeLines.filter((l) => l.line_kind === 'area' && l.coverage_state !== 'excluded' && l.coverage_state !== 'included');
+    const firstRate = areaLines.find((l) => l.rate_snapshot_cents)?.rate_snapshot_cents ?? null;
+    const fixedExtras =
+      activeScenario.extras_subtotal_cents + activeScenario.allowances_subtotal_cents;
+    const fitArea =
+      activeRevision.client_budget_cents && firstRate
+        ? computeBudgetMaxArea({
+            budgetCents: activeRevision.client_budget_cents,
+            fixedExtrasCents: fixedExtras,
+            rateCents: firstRate,
+          }).maxAreaHundredths
+        : null;
+
+    return generateMessengerReply({
+      clientName: estimate.client_name,
+      floorDescriptions: areaLines.map((l) => `${l.quantity} sqm na ${l.level_label.toLowerCase()}`),
+      totalAreaHundredths: numberToHundredths(activeScenario.total_area_sqm),
+      packageLabel: PACKAGE_LABELS[activeScenario.package_name].replace(' Finish', ''),
+      rateCents: firstRate,
+      usesSampleRates: activeScenario.uses_sample_rates,
+      preliminaryTotalCents: activeScenario.preliminary_total_cents,
+      clientBudgetCents: activeRevision.client_budget_cents,
+      includeBudget,
+      budgetFitAreaHundredths: fitArea,
+      pendingItemLabels: activeLines
+        .filter((l) => l.coverage_state === 'needs_pricing')
+        .map((l) => l.description.toLowerCase()),
+    });
+  }, [activeScenario, activeRevision, activeLines, estimate.client_name, includeBudget]);
+
+  const pdfHref = activeRevision
+    ? `/api/estimates/${estimate.id}/revisions/R${String(activeRevision.revision_no).padStart(2, '0')}/pdf`
+    : '#';
+
+  const allFeedback = [
+    repriceState,
+    submitState,
+    deliveryState,
+    handoffState,
+    ocularState,
+    uploadState,
+  ].filter((s) => s.message);
+
+  return (
+    <>
+      <div className={styles.pageHead}>
+        <div>
+          <Link href="/estimates" className={styles.kpiHint} style={{ textDecoration: 'underline' }}>
+            ‹ All estimates
+          </Link>
+          <h1 style={{ marginTop: '4px' }}>
+            {estimate.estimate_no} · {estimate.project_name}
+          </h1>
+          <p className={styles.pageSub}>
+            {estimate.client_name || 'Quick / Anonymous Calc'}
+            {estimate.municipality ? ` · ${estimate.municipality}` : ''}
+            {estimate.province ? `, ${estimate.province}` : ''} ·{' '}
+            {PROJECT_TYPE_META[estimate.project_type].label} · Owner: {ownerName}
+          </p>
+        </div>
+
+        <div className={styles.actions}>
+          {activeRevision && (
+            <Link
+              href={`/estimates/${estimate.id}/review`}
+              className={styles.btnOutline}
+            >
+              Review &amp; Client Preview
+            </Link>
+          )}
+          {activeRevision && (
+            <a
+              href={pdfHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.btnDark}
+            >
+              Client A4 PDF / Print ↗
+            </a>
+          )}
+          {canEdit && activeRevision && (
+            <form action={repriceAction}>
+              <input type="hidden" name="estimate_id" value={estimate.id} />
+              <input type="hidden" name="source_revision_id" value={activeRevision.id} />
+              <button type="submit" className={styles.btnPrimary} disabled={repricePending}>
+                {repricePending ? 'Repricing…' : 'Reprice as new revision'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {allFeedback.map((fb, idx) => (
+        <div key={idx} className={fb.ok ? styles.statusOk : styles.statusErr} role="status">
+          {fb.message}
+        </div>
+      ))}
+      {statusMsg && (
+        <div className={styles.statusOk} role="status">
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Revision Switcher & Diff Banner (E12) */}
+      <section className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.scenarioTabs}>
+            {revisions.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className={`${styles.scenarioTab} ${
+                  r.id === activeRevision?.id ? styles.scenarioTabActive : ''
+                }`}
+                onClick={() => {
+                  setActiveRevId(r.id);
+                  const scens = scenariosByRevision[r.id] ?? [];
+                  setActiveScenId(r.selected_scenario_id ?? scens[0]?.id ?? '');
+                }}
+              >
+                R{String(r.revision_no).padStart(2, '0')} · {ESTIMATE_STATUS_LABELS[r.status]}
+              </button>
+            ))}
+          </div>
+
+          {canEdit && activeRevision && ['draft', 'changes_requested'].includes(activeRevision.status) && (
+            <form action={submitAction}>
+              <input type="hidden" name="estimate_id" value={estimate.id} />
+              <input type="hidden" name="revision_id" value={activeRevision.id} />
+              <button type="submit" className={styles.btnPrimary} disabled={submitPending}>
+                {submitPending ? 'Submitting…' : 'Submit for review'}
+              </button>
+            </form>
+          )}
+        </div>
+
+        {revDiff && (
+          <div className={styles.statusWarn}>
+            <strong>
+              Compared to R{String(revDiff.previousRevNo).padStart(2, '0')}:
+            </strong>{' '}
+            {formatPhp(revDiff.previousTotalCents, { wholeOnly: true })} →{' '}
+            {formatPhp(revDiff.currentTotalCents, { wholeOnly: true })} (
+            <strong>{formatPhp(revDiff.deltaTotalCents, { signed: true, wholeOnly: true })}</strong>)
+            {activeRevision?.change_reason ? ` · ${activeRevision.change_reason}` : ''}
+          </div>
+        )}
+      </section>
+
+      {activeScenario && activeRevision && (
+        <div className={styles.splitLayout}>
+          <div style={{ display: 'grid', gap: '18px' }}>
+            {/* Scenario Summary & Breakdown */}
+            <section className={styles.panel}>
+              <div className={styles.panelHead}>
+                <div>
+                  <h2>{activeScenario.label}</h2>
+                  <p className={styles.kpiHint}>
+                    {PACKAGE_LABELS[activeScenario.package_name]} · Priced {activeScenario.pricing_date} ·{' '}
+                    Area basis: {AREA_SOURCE_LABELS[activeRevision.area_source]}
+                  </p>
+                </div>
+                {revScenarios.length > 1 && (
+                  <div className={styles.scenarioTabs}>
+                    {revScenarios.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`${styles.scenarioTab} ${
+                          s.id === activeScenario.id ? styles.scenarioTabActive : ''
+                        }`}
+                        onClick={() => setActiveScenId(s.id)}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.kpiGrid} style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+                <div className={styles.rowCard}>
+                  <span className={styles.kpiLabel}>Total Area</span>
+                  <strong className={styles.kpiValue}>
+                    {formatAreaSqm(numberToHundredths(activeScenario.total_area_sqm))}
+                  </strong>
+                  <span className={styles.kpiHint}>
+                    {estimate.lot_area_sqm ? `Lot: ${estimate.lot_area_sqm} m²` : 'Lot not set'}
+                  </span>
+                </div>
+                <div className={styles.rowCard}>
+                  <span className={styles.kpiLabel}>
+                    {activeScenario.is_complete ? 'Preliminary Total' : 'Partial Total'}
+                  </span>
+                  <strong className={styles.kpiValue}>
+                    {formatPhp(activeScenario.preliminary_total_cents, { wholeOnly: true })}
+                  </strong>
+                  <span className={styles.kpiHint}>
+                    Building: {formatPhp(activeScenario.building_subtotal_cents, { wholeOnly: true })}
+                  </span>
+                </div>
+                <div className={styles.rowCard}>
+                  <span className={styles.kpiLabel}>vs Client Budget</span>
+                  <strong
+                    className={`${styles.kpiValue} ${
+                      activeScenario.budget_diff_cents === null
+                        ? ''
+                        : activeScenario.budget_diff_cents >= 0
+                          ? styles.positive
+                          : styles.negative
+                    }`}
+                  >
+                    {activeScenario.budget_diff_cents === null
+                      ? 'Not stated'
+                      : activeScenario.budget_diff_cents >= 0
+                        ? `${formatPhp(activeScenario.budget_diff_cents, { wholeOnly: true })} left`
+                        : `${formatPhp(Math.abs(activeScenario.budget_diff_cents), { wholeOnly: true })} over`}
+                  </strong>
+                  <span className={styles.kpiHint}>
+                    {activeRevision.client_budget_cents
+                      ? `Budget: ${formatPhp(activeRevision.client_budget_cents, { wholeOnly: true })}`
+                      : 'No target budget'}
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Level / Group</th>
+                      <th>Description</th>
+                      <th>Coverage</th>
+                      <th className={styles.num}>Qty</th>
+                      <th className={styles.num}>Rate Snapshot</th>
+                      <th className={styles.num}>Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeLines.map((l) => (
+                      <tr key={l.id}>
+                        <td>{l.level_label || '—'}</td>
+                        <td>
+                          <strong>{l.description}</strong>
+                          {l.supplied_by && l.coverage_state === 'excluded' && (
+                            <div className={styles.kpiHint}>By: {l.supplied_by}</div>
+                          )}
+                          {l.note && <div className={styles.kpiHint}>{l.note}</div>}
+                        </td>
+                        <td>
+                          <span
+                            className={`${styles.badge} ${
+                              l.coverage_state === 'needs_pricing'
+                                ? styles.badgeAmber
+                                : l.coverage_state === 'excluded'
+                                  ? styles.badgeMuted
+                                  : styles.badgeGreen
+                            }`}
+                          >
+                            {COVERAGE_STATE_LABELS[l.coverage_state]}
+                          </span>
+                        </td>
+                        <td className={styles.num}>
+                          {formatQtyUnit(numberToHundredths(l.quantity), l.unit)}
+                        </td>
+                        <td className={styles.num}>
+                          {l.rate_snapshot_cents
+                            ? formatPhp(l.rate_snapshot_cents, { wholeOnly: true })
+                            : '—'}
+                        </td>
+                        <td className={styles.num}>
+                          <strong>{formatPhp(l.line_total_cents, { wholeOnly: true })}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Private Plans & Reference Photos */}
+            <section className={styles.panel}>
+              <div className={styles.panelHead}>
+                <h2>Private Floor Plans &amp; Reference Photos ({files.length})</h2>
+              </div>
+              {files.length > 0 && (
+                <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '6px' }}>
+                  {files.map((f) => (
+                    <li key={f.id}>
+                      <a
+                        href={`/api/estimates/files/${f.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontWeight: 600 }}
+                      >
+                        {f.file_name} ↗
+                      </a>{' '}
+                      <span className={styles.kpiHint}>
+                        ({Math.round(f.size_bytes / 1024)} KB · 60s private link)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit && (
+                <form action={uploadAction} className={styles.actions}>
+                  <input type="hidden" name="estimate_id" value={estimate.id} />
+                  <input type="hidden" name="revision_id" value={activeRevision.id} />
+                  <input
+                    name="file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    required
+                    className={styles.input}
+                  />
+                  <button type="submit" className={styles.btnOutline} disabled={uploadPending}>
+                    {uploadPending ? 'Uploading…' : 'Upload plan / photo'}
+                  </button>
+                </form>
+              )}
+            </section>
+
+            {/* Event & Audit History */}
+            <section className={styles.panel}>
+              <h2>Activity &amp; Delivery Log</h2>
+              <div className={styles.tableWrap}>
+                <table className={styles.table} style={{ minWidth: '500px' }}>
+                  <thead>
+                    <tr>
+                      <th>Time (UTC)</th>
+                      <th>Action</th>
+                      <th>By</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((ev) => (
+                      <tr key={ev.id}>
+                        <td style={{ whiteSpace: 'nowrap' }}>{ev.created_at.slice(0, 16).replace('T', ' ')}</td>
+                        <td>
+                          <span className={`${styles.badge} ${styles.badgeSlate}`}>{ev.action}</span>
+                        </td>
+                        <td>{ev.actor_id ? actorNames[ev.actor_id] ?? 'Member' : 'System'}</td>
+                        <td>
+                          {ev.channel ? `Via ${ev.channel} ` : ''}
+                          {ev.recipient ? `to ${ev.recipient} — ` : ''}
+                          {ev.reason || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          {/* RIGHT RAIL: Messenger Copy, Delivery Recording, Quotation Handoff & Ocular */}
+          <aside className={styles.stickyRail}>
+            <section className={styles.panel}>
+              <div className={styles.panelHead}>
+                <h3>Messenger Reply (Client-Safe)</h3>
+                <button
+                  type="button"
+                  className={`${styles.btnOutline} ${styles.btnSmall}`}
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(messengerText);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2500);
+                  }}
+                >
+                  {copied ? 'Copied!' : 'Copy message'}
+                </button>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
+                <input
+                  type="checkbox"
+                  checked={includeBudget}
+                  onChange={(e) => setIncludeBudget(e.target.checked)}
+                />
+                Include client budget
+              </label>
+              <div className={styles.msgBox}>{messengerText}</div>
+              <span className={styles.kpiHint}>
+                Copying text or downloading PDF never marks this revision as sent.
+              </span>
+            </section>
+
+            {/* Record Actual Delivery (E14) */}
+            {canEdit && (
+              <section className={styles.panel}>
+                <h3>Record Client Delivery</h3>
+                <form action={deliveryAction} style={{ display: 'grid', gap: '10px' }}>
+                  <input type="hidden" name="estimate_id" value={estimate.id} />
+                  <input type="hidden" name="revision_id" value={activeRevision.id} />
+                  <label className={styles.field}>
+                    Channel
+                    <select name="channel" defaultValue="messenger">
+                      <option value="messenger">Facebook Messenger</option>
+                      <option value="email">Email</option>
+                      <option value="pdf_handover">Printed / PDF Handover</option>
+                      <option value="in_person">In-Person Meeting</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    Recipient Name
+                    <input
+                      name="recipient"
+                      required
+                      defaultValue={estimate.client_name}
+                      placeholder="Client name"
+                    />
+                  </label>
+                  <label className={styles.field}>
+                    Next Follow-Up Date
+                    <input name="next_action_due" type="date" defaultValue={todayIso} />
+                  </label>
+                  <button
+                    type="submit"
+                    className={styles.btnPrimary}
+                    disabled={
+                      deliveryPending ||
+                      !['approved', 'issued'].includes(activeRevision.status)
+                    }
+                  >
+                    {deliveryPending ? 'Recording…' : 'Mark Delivered & Set Follow-Up'}
+                  </button>
+                  {!['approved', 'issued'].includes(activeRevision.status) && (
+                    <span className={styles.kpiHint}>
+                      Approve this revision in Review first before marking delivered.
+                    </span>
+                  )}
+                </form>
+              </section>
+            )}
+
+            {/* Formal Quotation Handoff (E16) & Ocular Visit */}
+            {canEdit && (
+              <section className={styles.panel}>
+                <h3>Connected Handoffs</h3>
+                <p className={styles.kpiHint}>
+                  Quotation handoff creates one linked draft reference only — zero cash receipts,
+                  wallets, or project postings.
+                </p>
+                {estimate.quotation_handoff_ref ? (
+                  <div className={styles.statusOk}>
+                    Linked Quotation Draft: <strong>{estimate.quotation_handoff_ref}</strong>
+                  </div>
+                ) : (
+                  <form action={handoffAction}>
+                    <input type="hidden" name="estimate_id" value={estimate.id} />
+                    <input type="hidden" name="revision_id" value={activeRevision.id} />
+                    <button
+                      type="submit"
+                      className={styles.btnDark}
+                      style={{ width: '100%' }}
+                      disabled={
+                        handoffPending ||
+                        !['approved', 'issued'].includes(estimate.latest_status)
+                      }
+                    >
+                      {handoffPending ? 'Preparing…' : 'Prepare Formal Quotation Draft'}
+                    </button>
+                  </form>
+                )}
+
+                <form
+                  action={ocularAction}
+                  style={{ display: 'grid', gap: '8px', borderTop: '1px solid #eceae2', paddingTop: '12px' }}
+                >
+                  <input type="hidden" name="estimate_id" value={estimate.id} />
+                  <label className={styles.field}>
+                    Request Ocular Site Visit (Questions to verify)
+                    <input
+                      name="site_questions"
+                      required
+                      placeholder="e.g. Check lot slope, truck access, existing fence"
+                    />
+                  </label>
+                  <label className={styles.field}>
+                    Target Visit Date
+                    <input name="due_date" type="date" />
+                  </label>
+                  <button type="submit" className={styles.btnOutline} disabled={ocularPending}>
+                    {ocularPending ? 'Logging…' : 'Log Ocular Visit Task'}
+                  </button>
+                </form>
+
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', borderTop: '1px solid #eceae2', paddingTop: '12px' }}>
+                  {(
+                    [
+                      ['on_hold', 'Put On Hold'],
+                      ['closed_won', 'Proceed to Contract'],
+                      ['closed_lost', 'Mark Lost'],
+                    ] as Array<[Extract<EstimateStatus, 'on_hold' | 'closed_won' | 'closed_lost'>, string]>
+                  ).map(([st, label]) => (
+                    <button
+                      key={st}
+                      type="button"
+                      className={`${styles.btnOutline} ${styles.btnSmall}`}
+                      disabled={isUpdatingDisp}
+                      onClick={() =>
+                        startDisp(async () => {
+                          const res = await updateEstimateDispositionAction(estimate.id, st, label);
+                          setStatusMsg(res.message);
+                        })
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

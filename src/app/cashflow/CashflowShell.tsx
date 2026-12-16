@@ -34,11 +34,21 @@ export function CashflowShell({
     <div className={styles.portal}>
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
-          <Link href="/cashflow" className={styles.portalBrand}>
-            <span>PRIME STALLION</span>
-            <span className={styles.portalBrandDivider} aria-hidden="true" />
-            <span className={styles.portalBrandSub}>Cash Flow</span>
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Link
+              href="/portal"
+              className={styles.signOutBtn}
+              title="Back to All Prime Stallion Tools"
+              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              ‹ All Tools
+            </Link>
+            <Link href="/cashflow" className={styles.portalBrand}>
+              <span>PRIME STALLION</span>
+              <span className={styles.portalBrandDivider} aria-hidden="true" />
+              <span className={styles.portalBrandSub}>Cash Flow</span>
+            </Link>
+          </div>
 
           <nav className={styles.navTabs} aria-label="Cash flow navigation">
             {items.map((item) => {

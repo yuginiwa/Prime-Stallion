@@ -124,25 +124,25 @@ function makeOpenItem(
 // ROUTE ISOLATION, AUTH PROTECTION & ACCESSIBILITY
 // ============================================================================
 
-test('login and cashflow routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
+test('login, portal, cashflow, and estimates routes are never linked in public navigation, footer, sitemap, or robots.txt', async ({
   page,
   request,
 }) => {
   for (const route of ['/', '/about', '/services', '/projects', '/contact']) {
     await page.goto(route);
     const badLinks = await page
-      .locator('a[href*="/login"], a[href*="/cashflow"]')
+      .locator('a[href*="/login"], a[href*="/portal"], a[href*="/cashflow"], a[href*="/estimates"]')
       .count();
     expect(badLinks, route).toBe(0);
   }
 
   const robots = await request.get('/robots.txt');
   const robotsText = await robots.text();
-  expect(robotsText).not.toMatch(/\/login|\/cashflow/i);
+  expect(robotsText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates/i);
 
   const sitemap = await request.get('/sitemap.xml');
   const sitemapText = await sitemap.text();
-  expect(sitemapText).not.toMatch(/\/login|\/cashflow/i);
+  expect(sitemapText).not.toMatch(/\/login|\/portal|\/cashflow|\/estimates/i);
 });
 
 test('unauthenticated requests to all /cashflow routes (including v2 project wizard & workspace) and APIs are blocked', async ({
@@ -189,14 +189,14 @@ test('hidden /login rejects open redirects, hides public chrome, fits 320px, and
   page,
 }) => {
   await page.goto('/login?next=https://evil.example/steal');
-  await expect(page.locator('input[name="next"]')).toHaveValue('/cashflow');
+  await expect(page.locator('input[name="next"]')).toHaveValue('/portal');
 
   await page.goto('/login?next=//evil.example/cashflow');
-  await expect(page.locator('input[name="next"]')).toHaveValue('/cashflow');
+  await expect(page.locator('input[name="next"]')).toHaveValue('/portal');
 
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Sign in to Cash Flow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Prime Stallion' })).toBeVisible();
   await expect(page.locator('header#header')).toHaveCount(0);
   await expect(page.locator('footer')).toHaveCount(0);
   await expect(page.getByText(/Public registration is disabled/i)).toBeVisible();
@@ -233,11 +233,13 @@ test('centavo parser, formatter, redirect sanitizer, and CSV formula neutralizer
   expect(formatPhp(12_545_050)).toBe('₱125,450.50');
   expect(formatPhp(-50_025)).toBe('−₱500.25');
 
+  expect(sanitizeNextPath('/portal')).toBe('/portal');
   expect(sanitizeNextPath('/cashflow/transactions')).toBe('/cashflow/transactions');
   expect(sanitizeNextPath('/cashflow/projects/new')).toBe('/cashflow/projects/new');
-  expect(sanitizeNextPath('https://evil.com')).toBe('/cashflow');
-  expect(sanitizeNextPath('//evil.com/cashflow')).toBe('/cashflow');
-  expect(sanitizeNextPath('/about')).toBe('/cashflow');
+  expect(sanitizeNextPath('/estimates/new')).toBe('/estimates/new');
+  expect(sanitizeNextPath('https://evil.com')).toBe('/portal');
+  expect(sanitizeNextPath('//evil.com/cashflow')).toBe('/portal');
+  expect(sanitizeNextPath('/about')).toBe('/portal');
 
   expect(escapeCsvCell('=SUM(A1:A5)')).toBe("'=SUM(A1:A5)");
   expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc");
