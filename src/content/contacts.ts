@@ -38,12 +38,6 @@ export interface TeamContact {
   role: string;
   photo: string;
   focus: string;
-  /** Optional direct public phone/mobile for this team member. */
-  phone: string;
-  /** Optional direct public email for this team member. */
-  email: string;
-  /** Optional direct Messenger link; falls back to company Messenger. */
-  messenger?: string;
 }
 
 const FALLBACK_PUBLIC_ORIGIN = 'https://primestallion.com.ph';
@@ -71,8 +65,8 @@ export const companyContact: CompanyContact = {
   postalCode: '',
   country: 'Philippines',
   phone: '',
-  mobile: '',
-  email: '',
+  mobile: '+63 967 238 6708',
+  email: 'primestallioncdi@gmail.com',
   officeHours: '',
   website: siteOrigin ?? '',
   facebook: company.facebook,
@@ -85,53 +79,41 @@ export const companyContact: CompanyContact = {
 
 const memberDirectoryMeta: Record<
   string,
-  Pick<TeamContact, 'slug' | 'firstName' | 'lastName' | 'prefix' | 'phone' | 'email' | 'messenger'>
+  Pick<TeamContact, 'slug' | 'firstName' | 'lastName' | 'prefix'>
 > = {
   'Engr. Annalyn Toledo': {
     slug: 'annalyn',
     prefix: 'Engr.',
     firstName: 'Annalyn',
     lastName: 'Toledo',
-    phone: '',
-    email: '',
   },
   'Engr. Martin Bajaro': {
     slug: 'martin',
     prefix: 'Engr.',
     firstName: 'Martin',
     lastName: 'Bajaro',
-    phone: '',
-    email: '',
   },
   'Charnel Jongco': {
     slug: 'charnel',
     firstName: 'Charnel',
     lastName: 'Jongco',
-    phone: '',
-    email: '',
   },
   'Arch. Dianne Bajaro': {
     slug: 'dianne',
     prefix: 'Arch.',
     firstName: 'Dianne',
     lastName: 'Bajaro',
-    phone: '',
-    email: '',
   },
   'Engr. Charlotte Jongco': {
     slug: 'charlotte',
     prefix: 'Engr.',
     firstName: 'Charlotte',
     lastName: 'Jongco',
-    phone: '',
-    email: '',
   },
   'Carl Vincent Baydo': {
     slug: 'carl',
     firstName: 'Carl Vincent',
     lastName: 'Baydo',
-    phone: '',
-    email: '',
   },
 };
 
@@ -148,8 +130,6 @@ export const teamContacts: readonly TeamContact[] = team.map((member) => {
       name: member.name,
       photo: member.photo,
       focus: member.focus,
-      phone: '',
-      email: '',
     };
   }
   return {
@@ -225,21 +205,14 @@ export function buildVCard(member?: TeamContact, requestOrigin?: string): VCardR
       `TITLE:${escapeVCardValue(member.role)}`,
     );
 
-    const directPhone = member.phone.trim();
-    const fallbackMobile = companyContact.mobile.trim();
-    const fallbackPhone = companyContact.phone.trim();
-    if (directPhone) {
-      lines.push(`TEL;TYPE=CELL,VOICE:${directPhone}`);
-    } else if (fallbackMobile) {
-      lines.push(`TEL;TYPE=CELL,VOICE:${fallbackMobile}`);
+    if (companyContact.mobile.trim()) {
+      lines.push(`TEL;TYPE=CELL,VOICE:${companyContact.mobile.trim()}`);
     }
-    if (fallbackPhone && fallbackPhone !== directPhone) {
-      lines.push(`TEL;TYPE=WORK,VOICE:${fallbackPhone}`);
+    if (companyContact.phone.trim()) {
+      lines.push(`TEL;TYPE=WORK,VOICE:${companyContact.phone.trim()}`);
     }
-
-    const email = member.email.trim() || companyContact.email.trim();
-    if (email) {
-      lines.push(`EMAIL;TYPE=INTERNET,WORK:${email}`);
+    if (companyContact.email.trim()) {
+      lines.push(`EMAIL;TYPE=INTERNET,WORK:${companyContact.email.trim()}`);
     }
 
     lines.push(
@@ -247,7 +220,7 @@ export function buildVCard(member?: TeamContact, requestOrigin?: string): VCardR
       `URL:${origin}/contacts?to=${encodeURIComponent(member.slug)}`,
       `URL;TYPE=Company:${origin}`,
       `X-SOCIALPROFILE;TYPE=facebook:${companyContact.facebook}`,
-      `X-SOCIALPROFILE;TYPE=messenger:${member.messenger ?? companyContact.messenger}`,
+      `X-SOCIALPROFILE;TYPE=messenger:${companyContact.messenger}`,
       `NOTE:${escapeVCardValue(`${member.role} at ${companyContact.name}. ${member.focus} ${companyContact.tagline}`)}`,
       'END:VCARD',
     );

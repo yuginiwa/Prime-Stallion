@@ -12,8 +12,23 @@ import {
 } from '@/content/contacts';
 import styles from './contacts.module.css';
 
+export interface ContactProjectCard {
+  slug: string;
+  title: string;
+  location: string;
+  year: string;
+  status: 'Completed' | 'Ongoing';
+  categoryLabel: string;
+  summary: string;
+  featured: boolean;
+  thumb: string;
+  alt: string;
+}
+
 interface ContactsCardClientProps {
   initialSlug?: string;
+  completedProjects: ContactProjectCard[];
+  ongoingProjects: ContactProjectCard[];
 }
 
 type CardIconName =
@@ -138,11 +153,17 @@ interface DetailItem {
   copyText?: string;
 }
 
-export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
+export function ContactsCardClient({
+  initialSlug,
+  completedProjects,
+  ongoingProjects,
+}: ContactsCardClientProps) {
   const [activeSlug, setActiveSlug] = useState<string | null>(() => {
     const match = getTeamContactBySlug(initialSlug);
     return match ? match.slug : null;
   });
+  const [projectTab, setProjectTab] = useState<'completed' | 'ongoing'>('completed');
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -151,9 +172,8 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
     ? getTeamContactBySlug(activeSlug)
     : undefined;
 
-  const activePhone = activeMember?.phone.trim() || companyContact.mobile.trim() || companyContact.phone.trim();
-  const activeEmail = activeMember?.email.trim() || companyContact.email.trim();
-  const activeMessenger = activeMember?.messenger || companyContact.messenger;
+  const companyPhone = companyContact.mobile.trim() || companyContact.phone.trim();
+  const companyEmail = companyContact.email.trim();
   const fullAddress = getFullAddress(companyContact);
 
   const vcardHref = activeMember
@@ -231,7 +251,7 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
 
   const detailItems: DetailItem[] = [];
 
-  if (companyContact.mobile.trim() && (!activeMember || !activeMember.phone.trim())) {
+  if (companyContact.mobile.trim()) {
     detailItems.push({
       id: 'mobile',
       label: 'Mobile',
@@ -242,18 +262,7 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
     });
   }
 
-  if (activeMember?.phone.trim()) {
-    detailItems.push({
-      id: 'member-phone',
-      label: 'Direct Mobile',
-      value: activeMember.phone.trim(),
-      icon: 'phone',
-      href: formatPhoneHref(activeMember.phone),
-      copyText: activeMember.phone.trim(),
-    });
-  }
-
-  if (companyContact.phone.trim() && companyContact.phone.trim() !== activeMember?.phone.trim()) {
+  if (companyContact.phone.trim()) {
     detailItems.push({
       id: 'phone',
       label: 'Office Phone',
@@ -264,14 +273,14 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
     });
   }
 
-  if (activeEmail) {
+  if (companyEmail) {
     detailItems.push({
       id: 'email',
-      label: activeMember?.email.trim() ? 'Direct Email' : 'Email',
-      value: activeEmail,
+      label: 'Email',
+      value: companyEmail,
       icon: 'mail',
-      href: `mailto:${activeEmail}`,
-      copyText: activeEmail,
+      href: `mailto:${companyEmail}`,
+      copyText: companyEmail,
     });
   }
 
@@ -288,9 +297,9 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
       label: 'Messenger',
       value: 'm.me/61565507044439',
       icon: 'messenger',
-      href: activeMessenger,
+      href: companyContact.messenger,
       external: true,
-      copyText: activeMessenger,
+      copyText: companyContact.messenger,
     },
     {
       id: 'facebook',
@@ -324,8 +333,22 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
     });
   }
 
+  function jumpToProjects(tab: 'completed' | 'ongoing') {
+    setProjectTab(tab);
+    if (typeof document !== 'undefined') {
+      const target = document.getElementById('projects-showcase');
+      if (target) {
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+  }
+
+  const visibleCompleted = showAllCompleted ? completedProjects : completedProjects.slice(0, 4);
+  const totalProjects = completedProjects.length + ongoingProjects.length;
+
   const quickActionCount =
-    (activePhone ? 1 : 0) + (activeEmail ? 1 : 0) + 3; // Messenger, Facebook, Share
+    (companyPhone ? 1 : 0) + (companyEmail ? 1 : 0) + 3; // Messenger, Facebook, Share
 
   return (
     <div className={styles.page} data-nfc-contacts="true">
@@ -427,11 +450,17 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
 
         {/* Quick Actions */}
         <section
-          className={`${styles.actionsGrid} ${quickActionCount === 4 ? styles.actionsGridTwo : ''}`}
+          className={`${styles.actionsGrid} ${
+            quickActionCount === 4
+              ? styles.actionsGridTwo
+              : quickActionCount === 5
+                ? styles.actionsGridFive
+                : ''
+          }`}
           aria-label="Quick contact actions"
         >
-          {activePhone ? (
-            <a href={formatPhoneHref(activePhone)} className={styles.actionTile}>
+          {companyPhone ? (
+            <a href={formatPhoneHref(companyPhone)} className={styles.actionTile}>
               <span className={styles.actionTileIcon}>
                 <CardIcon name="phone" size={20} />
               </span>
@@ -439,8 +468,8 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
             </a>
           ) : null}
 
-          {activeEmail ? (
-            <a href={`mailto:${activeEmail}`} className={styles.actionTile}>
+          {companyEmail ? (
+            <a href={`mailto:${companyEmail}`} className={styles.actionTile}>
               <span className={styles.actionTileIcon}>
                 <CardIcon name="mail" size={20} />
               </span>
@@ -449,7 +478,7 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
           ) : null}
 
           <a
-            href={activeMessenger}
+            href={companyContact.messenger}
             target="_blank"
             rel="noopener noreferrer"
             className={styles.actionTile}
@@ -478,6 +507,164 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
             </span>
             Share
           </button>
+        </section>
+
+        {/* Project Snapshot Strip */}
+        <section className={styles.statsStrip} aria-label="Project portfolio summary">
+          <button
+            type="button"
+            className={styles.statTile}
+            onClick={() => jumpToProjects('completed')}
+          >
+            <span className={styles.statValue}>{completedProjects.length}</span>
+            <span className={styles.statLabel}>Completed</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.statTile} ${styles.statTileGold}`}
+            onClick={() => jumpToProjects('ongoing')}
+          >
+            <span className={styles.statValue}>{ongoingProjects.length}</span>
+            <span className={styles.statLabel}>Ongoing</span>
+          </button>
+          <Link href="/projects" className={styles.statTile}>
+            <span className={styles.statValue}>{totalProjects}</span>
+            <span className={styles.statLabel}>All Projects</span>
+          </Link>
+        </section>
+
+        {/* Completed & Ongoing Projects */}
+        <section
+          id="projects-showcase"
+          className={styles.sectionCard}
+          aria-labelledby="projects-heading"
+        >
+          <div className={styles.sectionHeader}>
+            <h2 id="projects-heading" className={styles.sectionTitle}>
+              Our Projects
+            </h2>
+            <Link href="/projects" className={styles.sectionActionLink}>
+              View all
+              <CardIcon name="arrowRight" size={14} />
+            </Link>
+          </div>
+
+          <div className={styles.tabsBar} role="tablist" aria-label="Project status filter">
+            <button
+              type="button"
+              role="tab"
+              id="tab-completed"
+              aria-selected={projectTab === 'completed'}
+              aria-controls="panel-completed"
+              className={`${styles.tabBtn} ${projectTab === 'completed' ? styles.tabBtnActive : ''}`}
+              onClick={() => setProjectTab('completed')}
+            >
+              Completed
+              <span className={styles.tabCount}>{completedProjects.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-ongoing"
+              aria-selected={projectTab === 'ongoing'}
+              aria-controls="panel-ongoing"
+              className={`${styles.tabBtn} ${projectTab === 'ongoing' ? styles.tabBtnActive : ''}`}
+              onClick={() => setProjectTab('ongoing')}
+            >
+              Ongoing
+              <span className={styles.tabCount}>{ongoingProjects.length}</span>
+            </button>
+          </div>
+
+          {projectTab === 'completed' ? (
+            <div
+              id="panel-completed"
+              role="tabpanel"
+              aria-labelledby="tab-completed"
+              className={styles.projectStack}
+            >
+              <div className={styles.projectList}>
+                {visibleCompleted.map((project) => (
+                  <Link
+                    key={project.slug}
+                    href={`/projects/${project.slug}`}
+                    className={styles.projectRow}
+                  >
+                    <img
+                      src={project.thumb}
+                      alt={project.alt}
+                      className={styles.projectThumb}
+                      width={76}
+                      height={76}
+                      loading="lazy"
+                    />
+                    <div className={styles.projectBody}>
+                      <div className={styles.projectMetaTop}>
+                        <span className={styles.statusCompleted}>Completed</span>
+                        <span className={styles.projectYear}>{project.year}</span>
+                      </div>
+                      <span className={styles.projectTitle}>{project.title}</span>
+                      <span className={styles.projectLocation}>{project.location}</span>
+                    </div>
+                    <span className={styles.projectArrow} aria-hidden="true">
+                      <CardIcon name="arrowRight" size={16} />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+
+              {completedProjects.length > 4 ? (
+                <button
+                  type="button"
+                  className={styles.expandProjectsBtn}
+                  onClick={() => setShowAllCompleted((prev) => !prev)}
+                >
+                  {showAllCompleted
+                    ? 'Show fewer projects'
+                    : `Show all ${completedProjects.length} completed projects`}
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div
+              id="panel-ongoing"
+              role="tabpanel"
+              aria-labelledby="tab-ongoing"
+              className={styles.projectStack}
+            >
+              {ongoingProjects.map((project) => (
+                <Link
+                  key={project.slug}
+                  href={`/projects/${project.slug}`}
+                  className={styles.ongoingCard}
+                >
+                  <div className={styles.ongoingMedia}>
+                    <img
+                      src={project.thumb}
+                      alt={project.alt}
+                      className={styles.ongoingImg}
+                      width={420}
+                      height={220}
+                    />
+                    <span className={styles.ongoingBadge}>
+                      <span className={styles.ongoingDot} aria-hidden="true" />
+                      Ongoing · {project.year}
+                    </span>
+                  </div>
+                  <div className={styles.ongoingContent}>
+                    <div className={styles.ongoingTitleRow}>
+                      <span className={styles.ongoingTitle}>{project.title}</span>
+                      <CardIcon name="arrowRight" size={16} />
+                    </div>
+                    <span className={styles.projectLocation}>
+                      {project.location} · {project.categoryLabel}
+                    </span>
+                    <p className={styles.ongoingSummary}>{project.summary}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Contact Details */}
@@ -670,7 +857,7 @@ export function ContactsCardClient({ initialSlug }: ContactsCardClientProps) {
 
             <div className={styles.modalActions}>
               <a
-                href={activeMessenger}
+                href={companyContact.messenger}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.modalPrimaryBtn}

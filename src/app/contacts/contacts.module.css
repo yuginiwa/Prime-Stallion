@@ -299,6 +299,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.actionsGridFive {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.actionsGridFive > :nth-child(-n + 2) {
+  grid-column: span 3;
+}
+
+.actionsGridFive > :nth-child(n + 3) {
+  grid-column: span 2;
+}
+
 .actionTile {
   display: flex;
   flex-direction: column;
@@ -326,6 +338,307 @@
   color: #dfbd77;
   display: grid;
   place-items: center;
+}
+
+/* Project Snapshot Strip */
+.statsStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.statTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 66px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(247, 246, 242, 0.1);
+  background: #171815;
+  color: #f7f6f2;
+  text-align: center;
+}
+
+.statTile:hover {
+  border-color: rgba(223, 189, 119, 0.5);
+  background: #1f211c;
+}
+
+.statTileGold {
+  border-color: rgba(223, 189, 119, 0.34);
+  background: rgba(223, 189, 119, 0.08);
+}
+
+.statValue {
+  font-family: var(--font-space), Arial, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #dfbd77;
+}
+
+.statLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #d6d3c7;
+}
+
+/* Completed & Ongoing Projects */
+.sectionActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #dfbd77;
+  min-height: 32px;
+}
+
+.sectionActionLink:hover {
+  color: #ebd094;
+}
+
+.tabsBar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #111210;
+  border: 1px solid rgba(247, 246, 242, 0.08);
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: #bab7ab;
+  font-family: var(--font-space), Arial, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.tabBtn:hover {
+  color: #f7f6f2;
+}
+
+.tabBtnActive {
+  background: #dfbd77;
+  color: #111210;
+}
+
+.tabBtnActive:hover {
+  color: #111210;
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  background: rgba(247, 246, 242, 0.12);
+  color: inherit;
+}
+
+.tabBtnActive .tabCount {
+  background: rgba(17, 18, 16, 0.16);
+}
+
+.projectStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.projectList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.projectRow {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 15px;
+  border: 1px solid rgba(247, 246, 242, 0.08);
+  background: #121310;
+}
+
+.projectRow:hover {
+  border-color: rgba(223, 189, 119, 0.5);
+  background: #1b1c18;
+}
+
+.projectThumb {
+  width: 74px;
+  height: 74px;
+  border-radius: 11px;
+  object-fit: cover;
+  background: #1e1f1c;
+  flex: none;
+}
+
+.projectBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.projectMetaTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.statusCompleted {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.projectYear {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #bab7ab;
+}
+
+.projectTitle {
+  font-family: var(--font-space), Arial, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f7f6f2;
+}
+
+.projectLocation {
+  font-size: 0.77rem;
+  color: #bab7ab;
+  line-height: 1.3;
+}
+
+.projectArrow {
+  color: #dfbd77;
+  padding-right: 4px;
+}
+
+.expandProjectsBtn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(223, 189, 119, 0.32);
+  background: rgba(223, 189, 119, 0.07);
+  color: #dfbd77;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.expandProjectsBtn:hover {
+  background: rgba(223, 189, 119, 0.16);
+}
+
+.ongoingCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(223, 189, 119, 0.36);
+  background: #121310;
+}
+
+.ongoingCard:hover {
+  border-color: #dfbd77;
+}
+
+.ongoingMedia {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #1e1f1c;
+}
+
+.ongoingImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ongoingBadge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(17, 18, 16, 0.86);
+  border: 1px solid rgba(223, 189, 119, 0.55);
+  color: #dfbd77;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ongoingDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dfbd77;
+}
+
+.ongoingContent {
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ongoingTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #dfbd77;
+}
+
+.ongoingTitle {
+  font-family: var(--font-space), Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f7f6f2;
+  line-height: 1.2;
+}
+
+.ongoingSummary {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #d6d3c7;
 }
 
 /* Content Sections */
@@ -755,6 +1068,15 @@
 
   .actionsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actionsGridFive > :nth-child(-n + 2),
+  .actionsGridFive > :nth-child(n + 3) {
+    grid-column: auto;
+  }
+
+  .actionsGridFive > :last-child {
+    grid-column: span 2;
   }
 
   .siteLinksGrid {
