@@ -29,6 +29,13 @@ body:has([data-quote-workspace]) {
   color-scheme: dark;
 }
 
+/* Match seamless obsidian card backdrop on the public /contacts NFC route */
+body:has([data-nfc-contacts]) {
+  background: #0f100e;
+  color: #f7f6f2;
+  color-scheme: dark;
+}
+
 a,
 button {
   color: inherit;

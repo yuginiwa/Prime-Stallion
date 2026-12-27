@@ -26,8 +26,9 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
-function isInternalPortalRoute(pathname: string) {
+function isChromelessRoute(pathname: string) {
   return (
+    pathname === '/contacts' ||
     pathname === '/login' ||
     pathname === '/portal' ||
     pathname.startsWith('/portal/') ||
@@ -68,7 +69,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
 
-  const hidden = isInternalPortalRoute(pathname);
+  const hidden = isChromelessRoute(pathname);
   const isHome = pathname === '/';
 
   useEffect(() => {
@@ -125,7 +126,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const pathname = usePathname();
-  if (isInternalPortalRoute(pathname)) return null;
+  if (isChromelessRoute(pathname)) return null;
 
   return (
     <footer>
