@@ -36,8 +36,11 @@ export default async function InternalToolsHubPage() {
   let asReady = false;
   let cpActiveGrantsCount = 0;
   let cpReady = false;
+  let calUpcomingCount = 0;
+  let calReady = false;
 
   if (supabase) {
+    const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
     const [
       projRes,
       estRes,
@@ -50,6 +53,7 @@ export default async function InternalToolsHubPage() {
       dcrRes,
       asCaseRes,
       cpGrantRes,
+      calRes,
     ] = await Promise.all([
       supabase.from('cf_projects').select('id, status, is_archived').eq('status', 'active'),
       supabase.from('est_estimates').select('id').eq('is_archived', false),
@@ -71,6 +75,12 @@ export default async function InternalToolsHubPage() {
         .select('id')
         .not('status', 'in', '("closed","closed_unconfirmed")'),
       supabase.from('cp_memberships').select('id').eq('status', 'active'),
+      supabase
+        .from('cal_events')
+        .select('id')
+        .eq('is_archived', false)
+        .eq('status', 'scheduled')
+        .gte('end_date', todayIso),
     ]);
 
     if (!projRes.error && projRes.data) {
@@ -117,6 +127,10 @@ export default async function InternalToolsHubPage() {
     if (!cpGrantRes.error && cpGrantRes.data) {
       cpReady = true;
       cpActiveGrantsCount = cpGrantRes.data.length;
+    }
+    if (!calRes.error && calRes.data) {
+      calReady = true;
+      calUpcomingCount = calRes.data.length;
     }
   }
 
@@ -266,6 +280,19 @@ export default async function InternalToolsHubPage() {
       toneClass: 'tone_clientportal',
       art: 'estimate',
       keywords: 'homeowner client decisions billing proof updates documents',
+    },
+    {
+      id: 'calendar',
+      name: 'Company Calendar',
+      shortName: 'Calendar',
+      desc: 'Record meetings, site oculars, trainings and deadlines',
+      stat: calReady ? plural(calUpcomingCount, 'upcoming event') : 'Setup needed',
+      href: '/calendar',
+      group: 0,
+      icon: 'calendar',
+      toneClass: 'tone_calendar',
+      art: 'build',
+      keywords: 'schedule calendar meeting ocular training inspection deadline handover site visit ics',
     },
 
     // ==================== GROUP 1: ACCOUNT & GOVERNANCE ====================

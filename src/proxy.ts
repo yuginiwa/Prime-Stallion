@@ -17,6 +17,8 @@ export async function proxy(request: NextRequest) {
   const isPrivatePage =
     pathname === '/portal' ||
     pathname.startsWith('/portal/') ||
+    pathname === '/calendar' ||
+    pathname.startsWith('/calendar/') ||
     pathname === '/cashflow' ||
     pathname.startsWith('/cashflow/') ||
     pathname === '/estimates' ||
@@ -49,6 +51,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/admin/');
   const isPrivateApi =
     pathname.startsWith('/api/cashflow') ||
+    pathname.startsWith('/api/calendar') ||
     pathname.startsWith('/api/estimates') ||
     pathname.startsWith('/api/quotations') ||
     pathname.startsWith('/api/pm') ||
@@ -133,6 +136,8 @@ export const config = {
   matcher: [
     '/login',
     '/portal/:path*',
+    '/calendar/:path*',
+    '/api/calendar/:path*',
     '/cashflow/:path*',
     '/api/cashflow/:path*',
     '/estimates/:path*',

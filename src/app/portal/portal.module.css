@@ -474,6 +474,7 @@
 .tone_daily { --ic: #8b5e1a; --bg: #f9efdd; }
 .tone_aftersales { --ic: #9c4a32; --bg: #fcede7; }
 .tone_clientportal { --ic: #2d588a; --bg: #e6f0fb; }
+.tone_calendar { --ic: #6b429c; --bg: #f1eafb; }
 
 .info {
   display: grid;

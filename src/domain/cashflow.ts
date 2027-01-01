@@ -342,6 +342,8 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
   const allowedPrefix =
     trimmed === '/portal' ||
     trimmed.startsWith('/portal/') ||
+    trimmed === '/calendar' ||
+    trimmed.startsWith('/calendar/') ||
     trimmed === '/cashflow' ||
     trimmed.startsWith('/cashflow/') ||
     trimmed === '/estimates' ||
@@ -376,7 +378,7 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
   if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('://')) {
     return '/portal';
   }
-  if (!/^\/(?:portal|cashflow|estimates|quotations|pm|quantities|procurement|inventory|attendance|payroll|me|daily-reports|after-sales|service|client|admin)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  if (!/^\/(?:portal|calendar|cashflow|estimates|quotations|pm|quantities|procurement|inventory|attendance|payroll|me|daily-reports|after-sales|service|client|admin)(?:\/[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     return '/portal';
   }
   return trimmed;

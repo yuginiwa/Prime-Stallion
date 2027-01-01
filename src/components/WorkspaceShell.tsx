@@ -40,6 +40,7 @@ const QUICK_TOOLS: QuickToolEntry[] = [
   { id: 'daily', name: 'Daily Construction Reports', desc: 'Shift logs, claims & client updates', href: '/daily-reports', icon: 'daily', bg: '#f9efdd', fg: '#8b5e1a' },
   { id: 'aftersales', name: 'Warranty & After-Sales', desc: 'Turnover, warranties & service visits', href: '/after-sales', icon: 'aftersales', bg: '#fcede7', fg: '#9c4a32' },
   { id: 'clientportal', name: 'Client Portal', desc: 'Homeowner updates & service requests', href: '/client', icon: 'clientportal', bg: '#e6f0fb', fg: '#2d588a' },
+  { id: 'calendar', name: 'Company Calendar', desc: 'Meetings, oculars, trainings & deadlines', href: '/calendar', icon: 'calendar', bg: '#f1eafb', fg: '#6b429c' },
 ];
 
 function WsIcon({

@@ -32,6 +32,8 @@ function isChromelessRoute(pathname: string) {
     pathname === '/login' ||
     pathname === '/portal' ||
     pathname.startsWith('/portal/') ||
+    pathname === '/calendar' ||
+    pathname.startsWith('/calendar/') ||
     pathname === '/cashflow' ||
     pathname.startsWith('/cashflow/') ||
     pathname === '/estimates' ||

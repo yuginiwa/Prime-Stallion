@@ -12,6 +12,7 @@ export type PortalIconKey =
   | 'daily'
   | 'aftersales'
   | 'clientportal'
+  | 'calendar'
   | 'shield'
   | 'team'
   | 'pin'
@@ -47,6 +48,7 @@ export const PORTAL_ICON_PATHS: Record<PortalIconKey, string> = {
   daily: 'M9 4h6l1 2h3a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3l1-2zM9 12l2 2 4-4',
   aftersales: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1 2.5-2.5z',
   clientportal: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z',
+  calendar: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01',
   shield: 'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM9 12l2 2 4-5',
   team: 'M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17 4q5 3 0 6M18 14q4 1 3 6',
   pin: 'M8 3h8l-1 8 3.5 3v1H5.5v-1L9 11zM12 15v6',
